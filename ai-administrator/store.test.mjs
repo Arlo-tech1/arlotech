@@ -123,3 +123,21 @@ test('rejecting a draft leaves published content untouched', async t => {
   await assert.rejects(store.approveProposal(proposal.id), error => error.status === 409);
   assert.deepEqual(await store.getArticles(), [existing]);
 });
+
+test('usage totals persist and count each assistant response once', async t => {
+  const { store, postsFile, dataDir } = await fixture(t);
+  assert.deepEqual(await store.getUsage(), { totalTokens: 0, trackedResponses: 0 });
+  const proposal = await makeProposal(store);
+  await store.appendConversation(proposal.conversationId, [
+    { role: 'user', text: 'Another question', tokens: 99 },
+    { role: 'assistant', text: 'Answer', tokens: 17 }
+  ]);
+  await store.appendConversation(proposal.conversationId, [
+    { role: 'user', text: 'One more question' },
+    { role: 'assistant', text: 'Answer without usage' }
+  ]);
+  const reopened = createStore({ postsFile, dataDir });
+  assert.deepEqual(await reopened.getUsage(), { totalTokens: 40, trackedResponses: 2 });
+  await reopened.rejectProposal(proposal.id);
+  assert.deepEqual(await reopened.getUsage(), { totalTokens: 40, trackedResponses: 2 });
+});

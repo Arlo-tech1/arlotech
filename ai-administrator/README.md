@@ -1,6 +1,6 @@
 # Arlotech AI Administrator
 
-The administrator provides a local dashboard for Gemini conversations, article drafts, approval, activity history, and rollback. It reads the existing Arlotech blog from `api/posts.json`. Approved drafts update that file, which the site's PHP blog API serves to visitors.
+The administrator provides a local dashboard for Gemini conversations, article drafts, approval, activity history, usage totals, site diagnostics, and rollback. It reads the existing Arlotech blog from `api/posts.json`. Approved drafts update that file, which the site's PHP blog API serves to visitors.
 
 ## Local setup
 
@@ -25,4 +25,4 @@ The repository's cPanel FTPS workflow excludes the Node application and its priv
 
 ## Scope
 
-This phase supports blog proposals and read-only questions about public website routes and metadata. Source-level visual editing needs the editable React project. The current repository contains compiled frontend assets.
+This phase supports blog proposals and read-only questions about public website routes and metadata. Error Monitor and SEO & Performance inspect local HTML, metadata, asset references, robots.txt, and sitemap.xml. Runtime errors and measured performance require a running browser or monitoring integration. Source-level visual editing needs the editable React project. The current repository contains compiled frontend assets.

@@ -238,6 +238,22 @@ export function createStore({
     async listActivity() {
       return withLock(async () => (await load()).activity);
     },
+    async getUsage() {
+      return withLock(async () => {
+        const state = await load();
+        let totalTokens = 0;
+        let trackedResponses = 0;
+        for (const messages of Object.values(state.conversations)) {
+          for (const message of messages) {
+            if (message.role !== 'assistant' || !Number.isSafeInteger(message.tokens) || message.tokens < 0) continue;
+            totalTokens += message.tokens;
+            if (!Number.isSafeInteger(totalTokens)) throw new Error('Usage total exceeds the supported range.');
+            trackedResponses++;
+          }
+        }
+        return { totalTokens, trackedResponses };
+      });
+    },
     async getConversation(id) {
       if (typeof id !== 'string' || !/^[a-f\d-]{36}$/i.test(id)) throw fail(400, 'Invalid conversation ID.');
       return withLock(async () => (await load()).conversations[id] ?? []);

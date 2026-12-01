@@ -9,7 +9,7 @@ import { createServer } from './server.mjs';
 
 const password = 'local-test-password-123';
 
-async function testServer(t, { provider } = {}) {
+async function testServer(t, { provider, diagnose } = {}) {
   const publicDir = await mkdtemp(join(tmpdir(), 'arlotech-server-'));
   await writeFile(join(publicDir, 'index.html'), '<main>Admin</main>');
   const posts = [{ slug: 'existing-post', title: 'Existing', content: ['Original'] }];
@@ -19,6 +19,7 @@ async function testServer(t, { provider } = {}) {
     async getArticles() { return posts; },
     async listProposals() { return proposals; },
     async listActivity() { return []; },
+    async getUsage() { return { totalTokens: 40, trackedResponses: 2 }; },
     async getConversation(id) { return conversations.get(id) ?? []; },
     async createProposal({ proposal, prompt, message, conversationId }) {
       const record = { ...proposal, id: randomUUID(), status: 'pending', conversationId };
@@ -46,7 +47,7 @@ async function testServer(t, { provider } = {}) {
       return record;
     }
   };
-  const server = createServer({ store, provider, adminPassword: password, publicDir });
+  const server = createServer({ store, provider, diagnose, adminPassword: password, publicDir });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   t.after(() => new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve())));
@@ -69,6 +70,9 @@ test('requires a session and CSRF token for blog actions', async t => {
   assert.equal(response.status, 200);
   const cookie = response.headers.get('set-cookie').split(';')[0];
   const { csrfToken } = await response.json();
+  const usage = await fetch(origin + '/api/usage', { headers: { Cookie: cookie } });
+  assert.equal(usage.status, 200);
+  assert.deepEqual(await usage.json(), { totalTokens: 40, trackedResponses: 2 });
   response = await post('/api/proposals/' + randomUUID() + '/approve', {}, { headers: { Cookie: cookie } });
   assert.equal(response.status, 403);
   response = await fetch(origin + '/api/articles', { headers: { Cookie: cookie } });
@@ -94,6 +98,23 @@ test('rejects a cross-origin login and limits password attempts', async t => {
   }
   const limited = await post('/api/login', { password });
   assert.equal(limited.status, 429);
+});
+
+test('diagnostics are available only to an authenticated administrator', async t => {
+  const report = {
+    checkedAt: '2026-12-02T00:00:00Z',
+    summary: { pagesChecked: 2, findingsBySeverity: { warning: 1 }, assetsChecked: 3 },
+    findings: [{ severity: 'warning', code: 'missing-alt', path: '/', evidence: '<img>', message: 'Missing alt text.' }]
+  };
+  const { origin, post } = await testServer(t, { diagnose: async () => report });
+  let response = await fetch(origin + '/api/diagnostics');
+  assert.equal(response.status, 401);
+  const login = await post('/api/login', { password });
+  const cookie = login.headers.get('set-cookie').split(';')[0];
+  assert.equal((await login.json()).providerConfigured, false);
+  response = await fetch(origin + '/api/diagnostics', { headers: { Cookie: cookie } });
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), report);
 });
 
 test('stores an AI article proposal, then requires explicit approval', async t => {

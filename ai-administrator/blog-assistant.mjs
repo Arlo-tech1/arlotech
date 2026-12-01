@@ -93,12 +93,18 @@ export async function runBlogAssistant({ provider, listPosts, inspectSite, promp
           break;
         case 'read_post': {
           const post = posts.get(args?.slug);
+          const content = [];
+          let remaining = maxArticleLength;
+          for (const paragraph of (Array.isArray(post?.content) ? post.content : [post?.content]).slice(0, maxParagraphs)) {
+            if (remaining <= 0) break;
+            const text = String(paragraph ?? '').slice(0, Math.min(maxParagraphLength, remaining));
+            content.push(text);
+            remaining -= text.length;
+          }
           result = post ? {
             article: {
               ...Object.fromEntries(Object.keys(fields).map(key => [key, String(post[key] ?? '').slice(0, fields[key])])),
-              content: (Array.isArray(post.content) ? post.content : [post.content])
-                .slice(0, maxParagraphs)
-                .map(paragraph => String(paragraph ?? '').slice(0, maxParagraphLength))
+              content
             }
           } : { error: 'Article not found.' };
           break;

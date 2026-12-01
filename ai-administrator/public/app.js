@@ -31,6 +31,10 @@ const state = {
   articles: [],
   proposals: [],
   activity: [],
+  usage: { totalTokens: 0, trackedResponses: 0 },
+  diagnostics: null,
+  diagnosticsLoading: false,
+  diagnosticsError: null,
   messages: [],
   conversationId: null,
   selectedProposalId: null,
@@ -38,8 +42,7 @@ const state = {
   showFullDraft: false,
   busy: false,
   menuOpen: false,
-  notice: null,
-  tokensThisSession: 0
+  notice: null
 };
 
 function escapeHtml(value) {
@@ -130,8 +133,8 @@ function sectionDescription() {
     blog: 'Review published articles and drafts awaiting approval.',
     website: 'Inspect the public website while visual editing is being prepared.',
     code: 'Code changes will appear here after the source repository is connected.',
-    errors: 'Diagnostics will appear here after monitoring is connected.',
-    seo: 'SEO and performance checks will appear here after analysis is connected.',
+    errors: 'Review issues found by checks of the local website files.',
+    seo: 'Review local metadata, link, and asset checks for the website.',
     media: 'Media management will appear here after upload access is connected.',
     history: 'Review proposals, publication events, and available rollbacks.',
     settings: 'Account and AI service information for this administrator session.'
@@ -143,6 +146,8 @@ function sectionMarkup() {
     case 'overview': return overviewMarkup();
     case 'assistant': return assistantMarkup();
     case 'blog': return blogMarkup();
+    case 'errors': return diagnosticsMarkup('errors');
+    case 'seo': return diagnosticsMarkup('seo');
     case 'history': return historyMarkup();
     case 'settings': return settingsMarkup();
     default: return plannedMarkup();
@@ -152,7 +157,7 @@ function sectionMarkup() {
 function overviewMarkup() {
   const pending = state.proposals.filter(item => item.status === 'pending').length;
   const published = state.proposals.filter(item => item.status === 'approved').length;
-  return `<div class="stats"><div class="surface stat"><strong>${state.articles.length}</strong><span>Published articles</span></div><div class="surface stat"><strong>${pending}</strong><span>Drafts to review</span></div><div class="surface stat"><strong>${published}</strong><span>Approved proposals</span></div></div>
+  return `<div class="stats"><div class="surface stat"><strong>${state.articles.length}</strong><span>Published articles</span></div><div class="surface stat"><strong>${pending}</strong><span>Drafts to review</span></div><div class="surface stat"><strong>${published}</strong><span>Approved proposals</span></div><div class="surface stat"><strong>${state.usage.totalTokens.toLocaleString()}</strong><span>Reported Gemini tokens</span></div></div>
     <div class="section-grid"><section class="surface panel"><div class="panel-head"><h2>Recent activity</h2><button class="btn-link" type="button" data-section="history">View history</button></div>${activityMarkup(8)}</section>
     <section class="surface panel"><div class="panel-head"><h2>Pending review</h2></div>${proposalListMarkup(state.proposals.filter(item => item.status === 'pending').slice(0, 5))}<button class="btn btn-primary panel-cta" type="button" data-section="assistant">Open assistant</button></section></div>`;
 }
@@ -207,18 +212,47 @@ function historyMarkup() {
 }
 
 function settingsMarkup() {
-  return `<section class="surface placeholder"><h2>Administrator session</h2><p>You are signed in. Article changes require a separate approval before they are published.</p><p><strong>Gemini connection</strong><br>${state.providerConfigured ? 'Configured on this server.' : 'Waiting for server configuration.'}</p><p><strong>Gemini usage this session</strong><br>${state.tokensThisSession ? `${state.tokensThisSession.toLocaleString()} reported tokens` : 'No token usage has been reported in this browser session.'}</p><button class="btn btn-secondary" type="button" data-action="logout">Sign out</button></section>`;
+  return `<section class="surface placeholder"><h2>Administrator session</h2><p>You are signed in. Article changes require a separate approval before they are published.</p><p><strong>Gemini connection</strong><br>${state.providerConfigured ? 'Configured on this server.' : 'Waiting for server configuration.'}</p><p><strong>Saved Gemini usage</strong><br>${state.usage.totalTokens.toLocaleString()} reported tokens across ${state.usage.trackedResponses.toLocaleString()} AI responses.</p><button class="btn btn-secondary" type="button" data-action="logout">Sign out</button></section>`;
+}
+
+function diagnosticsMarkup(section) {
+  const report = state.diagnostics;
+  const summary = report?.summary || {};
+  const findings = Array.isArray(report?.findings) ? report.findings : [];
+  const visibleFindings = section === 'errors'
+    ? findings.filter(item => ['confirmed', 'suspected'].includes(item.severity))
+    : findings;
+  const errorCount = findings.filter(item => item.severity === 'confirmed').length;
+  const warningCount = findings.filter(item => item.severity === 'suspected').length;
+  const title = section === 'errors' ? 'Error findings' : 'SEO and site findings';
+  return `<div class="diagnostics-header"><p class="small-note">These checks inspect the local website files. Runtime errors and Lighthouse performance measurements require connected monitoring.</p><button class="btn btn-secondary" type="button" data-action="refresh-diagnostics" ${state.diagnosticsLoading ? 'disabled' : ''}>${state.diagnosticsLoading ? 'Checking…' : 'Run checks'}</button></div>
+    ${state.diagnosticsError ? `<div class="notice error" role="alert">${escapeHtml(state.diagnosticsError)}</div>` : ''}
+    ${report ? `<div class="stats diagnostics-stats"><div class="surface stat"><strong>${Number(summary.pagesChecked || 0).toLocaleString()}</strong><span>Pages checked</span></div><div class="surface stat"><strong>${Number(summary.assetsChecked || 0).toLocaleString()}</strong><span>Assets checked</span></div><div class="surface stat"><strong>${errorCount}</strong><span>Confirmed issues</span></div><div class="surface stat"><strong>${warningCount}</strong><span>Suspected issues</span></div></div>
+      <section class="surface panel"><div class="panel-head"><h2>${title}</h2><span class="list-meta">Checked ${escapeHtml(dateLabel(report.checkedAt))}</span></div>${visibleFindings.length ? `<ul class="list findings-list">${visibleFindings.map(item => `<li class="list-row"><span class="finding-severity ${escapeHtml(item.severity)}">${escapeHtml(item.severity || 'info')}</span><span class="list-main"><span class="list-title">${escapeHtml(item.message || item.code)}</span><span class="list-meta">${escapeHtml(item.path || '')}${item.evidence ? ` · ${escapeHtml(item.evidence)}` : ''}</span></span></li>`).join('')}</ul>` : `<p class="empty-state">${section === 'errors' ? 'The local file checks found no confirmed or suspected issues.' : 'The local file checks found no findings.'}</p>`}</section>` : `<section class="surface panel"><p class="empty-state">${state.diagnosticsLoading ? 'Checking local site files…' : 'Run checks to inspect the local site files.'}</p></section>`}`;
 }
 
 function plannedMarkup() {
   const details = {
     website: ['Visual editing', 'This area will show isolated website changes and previews when the editable source and deployment route are connected.'],
     code: ['Code review workspace', 'Source inspection, patch proposals, and build results will appear here when the editable repository is connected.'],
-    errors: ['Error diagnostics', 'This area needs connected runtime and browser diagnostics before it can report confirmed issues.'],
-    seo: ['SEO and performance analysis', 'Site checks and measured results will appear here when diagnostics are connected.'],
     media: ['Media library', 'This area needs an authorized upload service before you can manage website media.']
   }[state.section];
   return `<section class="surface placeholder"><h2>${details[0]}</h2><p>${details[1]}</p>${state.section === 'website' ? '<a class="btn btn-secondary" href="https://arlotech.com.ng" target="_blank" rel="noopener noreferrer">Open website ↗</a>' : ''}</section>`;
+}
+
+async function loadDiagnostics() {
+  if (state.diagnosticsLoading) return;
+  state.diagnosticsLoading = true;
+  state.diagnosticsError = null;
+  render();
+  try {
+    state.diagnostics = await request('/api/diagnostics');
+  } catch (error) {
+    state.diagnosticsError = error.message;
+  } finally {
+    state.diagnosticsLoading = false;
+    render();
+  }
 }
 
 function render() {
@@ -228,12 +262,16 @@ function render() {
 
 async function refreshData() {
   try {
-    const [articles, proposals, activity] = await Promise.all([
-      request('/api/articles'), request('/api/proposals'), request('/api/activity')
+    const [articles, proposals, activity, usage] = await Promise.all([
+      request('/api/articles'), request('/api/proposals'), request('/api/activity'), request('/api/usage')
     ]);
     state.articles = listFrom(articles, 'articles');
     state.proposals = listFrom(proposals, 'proposals');
     state.activity = listFrom(activity, 'activity');
+    state.usage = {
+      totalTokens: Number.isSafeInteger(usage.totalTokens) && usage.totalTokens >= 0 ? usage.totalTokens : 0,
+      trackedResponses: Number.isSafeInteger(usage.trackedResponses) && usage.trackedResponses >= 0 ? usage.trackedResponses : 0
+    };
     render();
   } catch (error) {
     state.notice = { type: 'error', text: error.message };
@@ -263,6 +301,7 @@ async function boot() {
     if (state.authenticated) {
       await restoreConversation();
       await refreshData();
+      if (['errors', 'seo'].includes(state.section)) await loadDiagnostics();
     } else render();
   } catch (error) {
     state.notice = { type: 'error', text: error.message };
@@ -283,6 +322,7 @@ async function submitLogin(password) {
     state.section = 'assistant';
     await restoreConversation();
     await refreshData();
+    if (['errors', 'seo'].includes(state.section)) await loadDiagnostics();
   } catch (error) {
     state.notice = { type: 'error', text: error.message };
     render();
@@ -304,7 +344,6 @@ async function submitChat(message) {
     state.messages.push({ role: 'assistant', text: String(result.message || 'A draft is ready for review.') });
     state.conversationId = result.conversationId || state.conversationId;
     if (state.conversationId) localStorage.setItem('arlotech-conversation-id', state.conversationId);
-    if (Number.isSafeInteger(result.tokens)) state.tokensThisSession += result.tokens;
     if (result.proposal?.id) state.selectedProposalId = result.proposal.id;
     await refreshData();
   } catch (error) {
@@ -376,6 +415,7 @@ app.addEventListener('click', async event => {
     state.notice = null;
     location.hash = state.section;
     render();
+    if (['errors', 'seo'].includes(state.section) && !state.diagnostics) loadDiagnostics();
     return;
   }
   const promptButton = event.target.closest('[data-prompt]');
@@ -417,6 +457,10 @@ app.addEventListener('click', async event => {
     state.selectedProposalId = null;
     localStorage.removeItem('arlotech-conversation-id');
   }
+  if (action === 'refresh-diagnostics') {
+    loadDiagnostics();
+    return;
+  }
   if (action === 'logout') {
     try { await request('/api/logout', { method: 'POST', body: '{}' }); }
     catch (error) { state.notice = { type: 'error', text: error.message }; render(); return; }
@@ -435,6 +479,7 @@ window.addEventListener('hashchange', () => {
   if (sections.some(([id]) => id === section) && section !== state.section) {
     state.section = section;
     render();
+    if (['errors', 'seo'].includes(state.section) && !state.diagnostics) loadDiagnostics();
   }
 });
 

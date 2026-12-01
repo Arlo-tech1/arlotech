@@ -131,6 +131,8 @@ export function createServer({
   store,
   provider,
   inspectSite,
+  diagnose,
+  siteRoot = defaultSiteRoot(),
   adminPassword,
   publicDir = resolve(root, 'public'),
   publicBaseUrl
@@ -170,7 +172,11 @@ export function createServer({
         const token = randomBytes(32).toString('base64url');
         const session = { csrfToken: randomBytes(32).toString('base64url'), expiresAt: Date.now() + sessionLifetimeMs };
         sessions.set(token, session);
-        sendJson(res, 200, { authenticated: true, csrfToken: session.csrfToken }, {
+        sendJson(res, 200, {
+          authenticated: true,
+          csrfToken: session.csrfToken,
+          providerConfigured: Boolean(provider)
+        }, {
           'Set-Cookie': `${cookieName}=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${sessionLifetimeMs / 1000}${secure ? '; Secure' : ''}`
         });
         return;
@@ -208,6 +214,15 @@ export function createServer({
         }
         if (pathname === '/api/activity' && method === 'GET') {
           sendJson(res, 200, await store.listActivity());
+          return;
+        }
+        if (pathname === '/api/usage' && method === 'GET') {
+          sendJson(res, 200, await store.getUsage());
+          return;
+        }
+        if (pathname === '/api/diagnostics' && method === 'GET') {
+          const runDiagnostics = diagnose ?? (await import('./diagnostics.mjs')).diagnoseSite;
+          sendJson(res, 200, await runDiagnostics({ siteRoot }));
           return;
         }
         const conversationMatch = /^\/api\/conversations\/([a-f0-9-]{36})$/.exec(pathname);
@@ -302,6 +317,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     store,
     provider,
     inspectSite,
+    siteRoot,
     adminPassword: process.env.ADMIN_PASSWORD,
     publicBaseUrl
   });
