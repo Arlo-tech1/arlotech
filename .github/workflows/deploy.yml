@@ -3,10 +3,36 @@ name: Deploy to cPanel
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: ai-administrator/package-lock.json
+
+      - name: Install administrator dependencies
+        run: npm ci --prefix ai-administrator
+
+      - name: Test administrator
+        run: npm test --prefix ai-administrator
+
+      - name: Check PHP syntax
+        run: php -l api/posts.php
+
   deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: verify
     runs-on: ubuntu-latest
     steps:
       - name: Check cPanel FTP secrets
@@ -45,6 +71,11 @@ jobs:
             **/.github/**
             **/.gitignore
             **/node_modules/**
+            ai-administrator/**
+            **/ai-administrator/**
+            package.json
+            package-lock.json
+            **/.env*
             **/api/config.php
             **/api/config.example.php
             **/api/posts.json

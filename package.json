@@ -1,0 +1,8 @@
+{
+  "name": "arlotech-workspace",
+  "private": true,
+  "scripts": {
+    "dev": "npm --prefix ai-administrator run dev",
+    "test": "npm --prefix ai-administrator test"
+  }
+}

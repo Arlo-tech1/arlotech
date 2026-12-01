@@ -1,0 +1,128 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { randomUUID } from 'node:crypto';
+import { mkdtemp, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { once } from 'node:events';
+import { createServer } from './server.mjs';
+
+const password = 'local-test-password-123';
+
+async function testServer(t, { provider } = {}) {
+  const publicDir = await mkdtemp(join(tmpdir(), 'arlotech-server-'));
+  await writeFile(join(publicDir, 'index.html'), '<main>Admin</main>');
+  const posts = [{ slug: 'existing-post', title: 'Existing', content: ['Original'] }];
+  const proposals = [];
+  const conversations = new Map();
+  const store = {
+    async getArticles() { return posts; },
+    async listProposals() { return proposals; },
+    async listActivity() { return []; },
+    async getConversation(id) { return conversations.get(id) ?? []; },
+    async createProposal({ proposal, prompt, message, conversationId }) {
+      const record = { ...proposal, id: randomUUID(), status: 'pending', conversationId };
+      proposals.push(record);
+      conversations.set(conversationId, [
+        ...(conversations.get(conversationId) ?? []),
+        { role: 'user', text: prompt },
+        { role: 'assistant', text: message }
+      ]);
+      return record;
+    },
+    async appendConversation(id, entries) {
+      conversations.set(id, [...(conversations.get(id) ?? []), ...entries]);
+    },
+    async approveProposal(id) {
+      const record = proposals.find(item => item.id === id);
+      if (!record) throw Object.assign(new Error('Proposal not found.'), { status: 404 });
+      record.status = 'approved';
+      return record;
+    },
+    async rejectProposal(id) {
+      const record = proposals.find(item => item.id === id);
+      if (!record) throw Object.assign(new Error('Proposal not found.'), { status: 404 });
+      record.status = 'rejected';
+      return record;
+    }
+  };
+  const server = createServer({ store, provider, adminPassword: password, publicDir });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve())));
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  const post = (path, body, { headers = {} } = {}) => fetch(origin + path, {
+    method: 'POST',
+    headers: { Origin: origin, 'Content-Type': 'application/json', ...headers },
+    body: JSON.stringify(body ?? {})
+  });
+  return { origin, post, store, posts, proposals };
+}
+
+test('requires a session and CSRF token for blog actions', async t => {
+  const { origin, post } = await testServer(t);
+  const hidden = await fetch(origin + '/.env');
+  assert.equal(hidden.status, 404);
+  let response = await fetch(origin + '/api/articles');
+  assert.equal(response.status, 401);
+  response = await post('/api/login', { password });
+  assert.equal(response.status, 200);
+  const cookie = response.headers.get('set-cookie').split(';')[0];
+  const { csrfToken } = await response.json();
+  response = await post('/api/proposals/' + randomUUID() + '/approve', {}, { headers: { Cookie: cookie } });
+  assert.equal(response.status, 403);
+  response = await fetch(origin + '/api/articles', { headers: { Cookie: cookie } });
+  assert.equal(response.status, 200);
+  assert.equal((await response.json())[0].slug, 'existing-post');
+  response = await post('/api/logout', {}, { headers: { Cookie: cookie, 'X-CSRF-Token': csrfToken } });
+  assert.equal(response.status, 200);
+  response = await fetch(origin + '/api/articles', { headers: { Cookie: cookie } });
+  assert.equal(response.status, 401);
+});
+
+test('rejects a cross-origin login and limits password attempts', async t => {
+  const { origin, post } = await testServer(t);
+  const crossOrigin = await fetch(origin + '/api/login', {
+    method: 'POST',
+    headers: { Origin: 'https://untrusted.example', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ password })
+  });
+  assert.equal(crossOrigin.status, 403);
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const response = await post('/api/login', { password: 'incorrect' });
+    assert.equal(response.status, 401);
+  }
+  const limited = await post('/api/login', { password });
+  assert.equal(limited.status, 429);
+});
+
+test('stores an AI article proposal, then requires explicit approval', async t => {
+  const draft = {
+    operation: 'create',
+    slug: 'new-article',
+    title: 'New article',
+    excerpt: 'A short summary',
+    category: 'Web Design',
+    content: ['First paragraph']
+  };
+  const provider = { async generate() {
+    return { parts: [{ functionCall: { name: 'propose_post', args: draft } }], tokens: 9 };
+  } };
+  const { origin, post, posts } = await testServer(t, { provider });
+  const login = await post('/api/login', { password });
+  const cookie = login.headers.get('set-cookie').split(';')[0];
+  const { csrfToken } = await login.json();
+  const headers = { Cookie: cookie, 'X-CSRF-Token': csrfToken };
+  const answer = await post('/api/chat', { message: 'Draft an article' }, { headers });
+  assert.equal(answer.status, 200);
+  const result = await answer.json();
+  assert.equal(result.proposal.status, 'pending');
+  assert.equal(result.tokens, 9);
+  assert.equal(posts.length, 1);
+  const history = await fetch(origin + '/api/conversations/' + result.conversationId, { headers: { Cookie: cookie } });
+  assert.equal(history.status, 200);
+  assert.deepEqual((await history.json()).map(entry => entry.role), ['user', 'assistant']);
+  const approval = await post(`/api/proposals/${result.proposal.id}/approve`, {}, { headers });
+  assert.equal(approval.status, 200);
+  assert.equal((await approval.json()).status, 'approved');
+});

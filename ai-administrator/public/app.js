@@ -1,0 +1,441 @@
+const app = document.getElementById('app');
+const sections = [
+  ['overview', 'Overview', 'home'],
+  ['assistant', 'AI Assistant', 'chat'],
+  ['blog', 'Blog Manager', 'article'],
+  ['website', 'Website Editor', 'layout'],
+  ['code', 'Code Assistant', 'code'],
+  ['errors', 'Error Monitor', 'alert'],
+  ['seo', 'SEO & Performance', 'chart'],
+  ['media', 'Media Manager', 'image'],
+  ['history', 'Version History', 'history'],
+  ['settings', 'Settings', 'settings']
+];
+const paths = {
+  home: '<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-6v-7h-4v7H4a1 1 0 0 1-1-1z"/>',
+  chat: '<path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5 9 9 0 0 1-4.5-1.2L3 20l1.4-4.5A8.5 8.5 0 1 1 21 11.5z"/>',
+  article: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',
+  layout: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11"/>',
+  code: '<path d="m8 6-6 6 6 6m8-12 6 6-6 6M14 3l-4 18"/>',
+  alert: '<path d="m10.3 3.8-8.2 14a2 2 0 0 0 1.7 3h16.4a2 2 0 0 0 1.7-3l-8.2-14a2 2 0 0 0-3.4 0zM12 9v5m0 4h.01"/>',
+  chart: '<path d="M4 20V12m6 8V7m6 13V4m5 16H3"/>',
+  image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8" cy="8" r="1"/><path d="m3 17 5-5 4 4 3-3 6 6"/>',
+  history: '<path d="M3 12a9 9 0 1 1 3 6.7M3 17v-5h5m4-5v5l3 2"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4m0-14.2-1.4 1.4M6.3 17.7l-1.4 1.4"/>'
+};
+const state = {
+  authenticated: false,
+  csrfToken: '',
+  providerConfigured: false,
+  section: sections.some(([id]) => id === location.hash.slice(1)) ? location.hash.slice(1) : 'assistant',
+  articles: [],
+  proposals: [],
+  activity: [],
+  messages: [],
+  conversationId: null,
+  selectedProposalId: null,
+  selectedArticleSlug: null,
+  showFullDraft: false,
+  busy: false,
+  menuOpen: false,
+  notice: null,
+  tokensThisSession: 0
+};
+
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, character => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[character]));
+}
+
+function icon(name) {
+  return `<svg viewBox="0 0 24 24" aria-hidden="true">${paths[name]}</svg>`;
+}
+
+function dateLabel(value) {
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? '' : parsed.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+}
+
+function listFrom(response, name) {
+  return Array.isArray(response) ? response : Array.isArray(response?.[name]) ? response[name] : [];
+}
+
+async function request(path, options = {}) {
+  const headers = { Accept: 'application/json' };
+  if (options.body) headers['Content-Type'] = 'application/json';
+  if (options.method && options.method !== 'GET' && path !== '/api/login' && state.csrfToken) {
+    headers['X-CSRF-Token'] = state.csrfToken;
+  }
+  let response;
+  try {
+    response = await fetch(path, { credentials: 'same-origin', ...options, headers: { ...headers, ...options.headers } });
+  } catch {
+    throw new Error('The server could not be reached. Check your connection and try again.');
+  }
+  const payload = await response.json().catch(() => ({}));
+  if (response.status === 401 && path !== '/api/login') {
+    state.authenticated = false;
+    state.csrfToken = '';
+    render();
+    throw new Error('Your session ended. Sign in again.');
+  }
+  if (!response.ok) throw new Error(payload.error || `Request failed (${response.status}).`);
+  return payload;
+}
+
+function brand() {
+  return `<a class="brand" href="#assistant" data-section="assistant" aria-label="Arlotech AI Administrator home"><img src="/favicon.svg" alt=""><span>Arlotech<small>AI Administrator</small></span></a>`;
+}
+
+function renderLogin() {
+  app.innerHTML = `<div class="login-screen">
+    <div class="login-art">${brand()}<div><h1>Manage your website with clarity.</h1><p>Plan content, review proposed changes, and keep a record of every action in one workspace.</p></div></div>
+    <div class="login-form-wrap"><form class="login-form" id="login-form">
+      <h2>Sign in</h2><p>Enter your administrator password to continue.</p>
+      ${noticeMarkup()}
+      <label class="label" for="password">Administrator password</label>
+      <input class="input" id="password" name="password" type="password" autocomplete="current-password" required>
+      <button class="btn btn-primary" type="submit" ${state.busy ? 'disabled' : ''}>${state.busy ? 'Signing in…' : 'Sign in'}</button>
+      <p class="small-note">Your session is protected and expires when you sign out or it times out.</p>
+    </form></div>
+  </div>`;
+}
+
+function noticeMarkup() {
+  return state.notice ? `<div class="notice ${escapeHtml(state.notice.type)}" role="alert">${escapeHtml(state.notice.text)}</div>` : '';
+}
+
+function renderShell() {
+  const title = sections.find(([id]) => id === state.section)?.[1] || 'AI Assistant';
+  app.innerHTML = `<div class="app-shell">
+    <aside class="sidebar ${state.menuOpen ? 'open' : ''}" id="sidebar">${brand()}
+      <nav class="nav" aria-label="Administrator navigation">${sections.map(([id, label, symbol]) => `<button type="button" class="nav-item ${state.section === id ? 'active' : ''}" data-section="${id}" ${state.section === id ? 'aria-current="page"' : ''}>${icon(symbol)}<span>${label}</span></button>`).join('')}</nav>
+      <div class="sidebar-footer">Arlotech Digital Solutions<br><a href="https://arlotech.com.ng" target="_blank" rel="noopener noreferrer">View website ↗</a></div>
+    </aside>
+    <div class="backdrop ${state.menuOpen ? 'open' : ''}" data-action="close-menu"></div>
+    <div class="main-column"><header class="topbar"><div class="topbar-left"><button class="menu-button" type="button" data-action="menu" aria-label="Open menu" aria-expanded="${state.menuOpen}">☰</button><span class="topbar-title">Arlotech AI Administrator</span></div><div class="topbar-right"><div class="admin-chip"><span class="admin-avatar" aria-hidden="true">A</span><span>Administrator</span></div><button class="btn btn-secondary" type="button" data-action="logout">Sign out</button></div></header>
+      <main class="main"><div class="page-intro"><h1>${title}</h1><p>${sectionDescription()}</p></div>${noticeMarkup()}${sectionMarkup()}</main>
+    </div>
+  </div>
+  <dialog class="dialog" id="confirmation"><h2 id="dialog-title"></h2><p id="dialog-text"></p><div class="dialog-actions"><button class="btn btn-secondary" type="button" data-action="cancel-confirm">Cancel</button><button class="btn btn-primary" type="button" id="dialog-confirm">Continue</button></div></dialog>`;
+  const log = app.querySelector('.chat-log');
+  if (log && state.messages.length) log.scrollTop = log.scrollHeight;
+}
+
+function sectionDescription() {
+  return {
+    overview: 'Your blog content and recent administrator actions at a glance.',
+    assistant: 'Describe an article you want to create or improve. Review every draft before publishing.',
+    blog: 'Review published articles and drafts awaiting approval.',
+    website: 'Inspect the public website while visual editing is being prepared.',
+    code: 'Code changes will appear here after the source repository is connected.',
+    errors: 'Diagnostics will appear here after monitoring is connected.',
+    seo: 'SEO and performance checks will appear here after analysis is connected.',
+    media: 'Media management will appear here after upload access is connected.',
+    history: 'Review proposals, publication events, and available rollbacks.',
+    settings: 'Account and AI service information for this administrator session.'
+  }[state.section];
+}
+
+function sectionMarkup() {
+  switch (state.section) {
+    case 'overview': return overviewMarkup();
+    case 'assistant': return assistantMarkup();
+    case 'blog': return blogMarkup();
+    case 'history': return historyMarkup();
+    case 'settings': return settingsMarkup();
+    default: return plannedMarkup();
+  }
+}
+
+function overviewMarkup() {
+  const pending = state.proposals.filter(item => item.status === 'pending').length;
+  const published = state.proposals.filter(item => item.status === 'approved').length;
+  return `<div class="stats"><div class="surface stat"><strong>${state.articles.length}</strong><span>Published articles</span></div><div class="surface stat"><strong>${pending}</strong><span>Drafts to review</span></div><div class="surface stat"><strong>${published}</strong><span>Approved proposals</span></div></div>
+    <div class="section-grid"><section class="surface panel"><div class="panel-head"><h2>Recent activity</h2><button class="btn-link" type="button" data-section="history">View history</button></div>${activityMarkup(8)}</section>
+    <section class="surface panel"><div class="panel-head"><h2>Pending review</h2></div>${proposalListMarkup(state.proposals.filter(item => item.status === 'pending').slice(0, 5))}<button class="btn btn-primary panel-cta" type="button" data-section="assistant">Open assistant</button></section></div>`;
+}
+
+function assistantMarkup() {
+  const pending = state.proposals.filter(item => item.status === 'pending');
+  const selected = pending.find(item => item.id === state.selectedProposalId) || pending[0];
+  return `<div class="grid-assistant"><section class="surface chat-panel"><div class="chat-head"><h2>Conversation</h2><button class="btn-link" type="button" data-action="new-chat">New conversation</button></div>${state.providerConfigured ? '' : '<div class="notice info provider-notice">Gemini is not configured on this server yet. Article review and history are available.</div>'}<div class="chat-log" role="log" aria-label="Conversation messages">${conversationMarkup()}</div><form class="composer" id="chat-form"><label class="sr-only" for="message">Message the AI Assistant</label><textarea id="message" name="message" maxlength="4000" placeholder="Ask about your blog or describe an article…" ${state.providerConfigured ? 'required' : 'disabled'}></textarea><button class="btn btn-primary" type="submit" ${state.busy || !state.providerConfigured ? 'disabled' : ''}>${state.busy ? 'Working…' : 'Send'}</button></form></section>
+    <div class="side-stack"><section class="surface panel"><div class="panel-head"><h2>${selected ? 'Draft for review' : 'No draft to review'}</h2>${pending.length > 1 ? `<span class="status-tag">${pending.length} pending</span>` : ''}</div>${selected ? draftMarkup(selected) : '<p class="empty-state">Ask the assistant to draft or revise an article. A proposed draft will appear here.</p>'}</section>
+    <section class="surface panel"><div class="panel-head"><h2>Recent actions</h2><button class="btn-link" type="button" data-section="history">View all</button></div>${activityMarkup(4)}</section></div></div>`;
+}
+
+function conversationMarkup() {
+  if (!state.messages.length) return `<div class="chat-empty"><div class="list-icon" aria-hidden="true">✦</div><h3>What would you like to work on?</h3><p>Ask about your published articles or request a complete draft. You decide whether a draft goes live.</p>${state.providerConfigured ? '<div class="prompt-buttons"><button type="button" data-prompt="List my current blog articles">List my articles</button><button type="button" data-prompt="Draft a blog article about modern web development for Arlotech customers">Draft a new article</button></div>' : ''}</div>`;
+  return state.messages.map(message => `<div class="message ${message.role === 'user' ? 'user' : 'assistant'}"><div class="avatar" aria-hidden="true">${message.role === 'user' ? 'A' : '✦'}</div><div class="bubble">${escapeHtml(message.text)}</div></div>`).join('');
+}
+
+function draftMarkup(proposal) {
+  const draft = proposal.draft || proposal.article || proposal;
+  const paragraphs = Array.isArray(draft.content) ? draft.content : typeof draft.content === 'string' ? [draft.content] : [];
+  return `<p class="panel-subtitle">Read the article before choosing an action.</p><dl class="draft-card"><dt>Title</dt><dd class="draft-title">${escapeHtml(draft.title)}</dd><dt>Excerpt</dt><dd>${escapeHtml(draft.excerpt || 'No excerpt provided')}</dd><dt>Category</dt><dd>${escapeHtml(draft.category || 'Uncategorized')}</dd><dt>Change</dt><dd>${proposal.operation === 'edit' ? 'Update an existing article' : 'Create a new article'}</dd></dl>
+    <button class="btn-link" type="button" data-action="toggle-content">${state.showFullDraft ? 'Hide article' : 'Read full article'} ${state.showFullDraft ? '↑' : '↓'}</button>
+    ${state.showFullDraft ? `<div class="article-body"><h3>Article content</h3>${paragraphs.map(paragraph => `<p>${escapeHtml(paragraph)}</p>`).join('') || '<p>No article body available.</p>'}</div>` : ''}
+    <div class="panel-actions"><button class="btn btn-primary" type="button" data-confirm="approve" data-id="${escapeHtml(proposal.id)}">Approve &amp; publish</button><button class="btn btn-secondary" type="button" data-confirm="reject" data-id="${escapeHtml(proposal.id)}">Reject draft</button></div>`;
+}
+
+function activityMarkup(limit) {
+  const items = state.activity.slice(0, limit);
+  if (!items.length) return '<p class="empty-state">No administrator actions have been recorded yet.</p>';
+  const labels = {
+    instruction_received: 'Instruction received', proposal_created: 'Blog draft created',
+    proposal_approved: 'Blog change published', proposal_rejected: 'Draft rejected',
+    approval_rolled_back: 'Publication rolled back', operation_interrupted: 'Action interrupted',
+    operation_conflict: 'Article changed before approval'
+  };
+  return `<ul class="list">${items.map(item => `<li class="list-row"><span class="list-icon" aria-hidden="true">${item.type?.includes('proposal') ? '▤' : '◷'}</span><span class="list-main"><span class="list-title">${escapeHtml(labels[item.type] || item.type || 'Administrator action')}${item.slug ? ` · ${escapeHtml(item.slug)}` : ''}</span><span class="list-meta">${escapeHtml(dateLabel(item.at || item.createdAt))}</span></span></li>`).join('')}</ul>`;
+}
+
+function proposalListMarkup(items) {
+  if (!items.length) return '<p class="empty-state">No drafts are awaiting review.</p>';
+  return `<ul class="list">${items.map(item => `<li class="list-row"><span class="list-main"><span class="list-title">${escapeHtml(item.draft?.title || item.title || item.slug)}</span><span class="list-meta">${item.operation === 'edit' ? 'Edit' : 'New article'} · ${escapeHtml(dateLabel(item.createdAt))}</span></span><button class="btn-link" type="button" data-proposal="${escapeHtml(item.id)}">Review</button></li>`).join('')}</ul>`;
+}
+
+function blogMarkup() {
+  const pending = state.proposals.filter(item => item.status === 'pending');
+  const selected = state.articles.find(item => item.slug === state.selectedArticleSlug);
+  return `<div class="section-grid"><section class="surface panel"><div class="toolbar"><h2>Published articles</h2><button class="btn btn-primary" type="button" data-section="assistant">Draft with AI</button></div>${state.articles.length ? `<div class="table-wrap"><table class="data-table"><thead><tr><th>Article</th><th>Category</th><th>Published</th><th></th></tr></thead><tbody>${state.articles.map(item => `<tr><td>${escapeHtml(item.title)}</td><td>${escapeHtml(item.category)}</td><td>${escapeHtml(item.date || '')}</td><td><button class="btn-link" type="button" data-article="${escapeHtml(item.slug)}">View</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="empty-state">No published articles found.</p>'}</section><div class="side-stack"><section class="surface panel"><div class="panel-head"><h2>Drafts for review</h2><span class="status-tag">${pending.length}</span></div>${proposalListMarkup(pending)}</section>${selected ? `<section class="surface panel"><div class="panel-head"><h2>${escapeHtml(selected.title)}</h2></div><p class="panel-subtitle">${escapeHtml(selected.excerpt || '')}</p><div class="article-body">${(Array.isArray(selected.content) ? selected.content : []).map(paragraph => `<p>${escapeHtml(paragraph)}</p>`).join('')}</div><button class="btn-link" type="button" data-section="assistant">Ask AI to revise</button></section>` : ''}</div></div>`;
+}
+
+function historyMarkup() {
+  return `<div class="section-grid"><section class="surface panel"><div class="panel-head"><h2>Proposal history</h2></div>${state.proposals.length ? `<div class="table-wrap"><table class="data-table"><thead><tr><th>Article</th><th>Change</th><th>Status</th><th>Created</th><th></th></tr></thead><tbody>${state.proposals.map(item => `<tr><td>${escapeHtml(item.draft?.title || item.slug)}</td><td>${item.operation === 'edit' ? 'Edit' : 'Create'}</td><td><span class="status-tag ${escapeHtml(item.status)}">${escapeHtml(item.status)}</span></td><td>${escapeHtml(dateLabel(item.createdAt))}</td><td>${item.status === 'pending' ? `<button class="btn-link" type="button" data-proposal="${escapeHtml(item.id)}">Review</button>` : item.status === 'approved' ? `<button class="btn-link" type="button" data-confirm="rollback" data-id="${escapeHtml(item.id)}">Roll back</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : '<p class="empty-state">No proposals have been saved yet.</p>'}</section><section class="surface panel"><div class="panel-head"><h2>Activity log</h2></div>${activityMarkup(50)}</section></div>`;
+}
+
+function settingsMarkup() {
+  return `<section class="surface placeholder"><h2>Administrator session</h2><p>You are signed in. Article changes require a separate approval before they are published.</p><p><strong>Gemini connection</strong><br>${state.providerConfigured ? 'Configured on this server.' : 'Waiting for server configuration.'}</p><p><strong>Gemini usage this session</strong><br>${state.tokensThisSession ? `${state.tokensThisSession.toLocaleString()} reported tokens` : 'No token usage has been reported in this browser session.'}</p><button class="btn btn-secondary" type="button" data-action="logout">Sign out</button></section>`;
+}
+
+function plannedMarkup() {
+  const details = {
+    website: ['Visual editing', 'This area will show isolated website changes and previews when the editable source and deployment route are connected.'],
+    code: ['Code review workspace', 'Source inspection, patch proposals, and build results will appear here when the editable repository is connected.'],
+    errors: ['Error diagnostics', 'This area needs connected runtime and browser diagnostics before it can report confirmed issues.'],
+    seo: ['SEO and performance analysis', 'Site checks and measured results will appear here when diagnostics are connected.'],
+    media: ['Media library', 'This area needs an authorized upload service before you can manage website media.']
+  }[state.section];
+  return `<section class="surface placeholder"><h2>${details[0]}</h2><p>${details[1]}</p>${state.section === 'website' ? '<a class="btn btn-secondary" href="https://arlotech.com.ng" target="_blank" rel="noopener noreferrer">Open website ↗</a>' : ''}</section>`;
+}
+
+function render() {
+  if (state.authenticated) renderShell();
+  else renderLogin();
+}
+
+async function refreshData() {
+  try {
+    const [articles, proposals, activity] = await Promise.all([
+      request('/api/articles'), request('/api/proposals'), request('/api/activity')
+    ]);
+    state.articles = listFrom(articles, 'articles');
+    state.proposals = listFrom(proposals, 'proposals');
+    state.activity = listFrom(activity, 'activity');
+    render();
+  } catch (error) {
+    state.notice = { type: 'error', text: error.message };
+    render();
+  }
+}
+
+async function restoreConversation() {
+  const savedId = localStorage.getItem('arlotech-conversation-id');
+  if (!savedId) return;
+  try {
+    const history = await request(`/api/conversations/${encodeURIComponent(savedId)}`);
+    state.messages = listFrom(history, 'messages').filter(item => ['user', 'assistant'].includes(item.role)).map(item => ({ role: item.role, text: String(item.text ?? '') }));
+    state.conversationId = savedId;
+  } catch {
+    localStorage.removeItem('arlotech-conversation-id');
+  }
+}
+
+async function boot() {
+  render();
+  try {
+    const session = await request('/api/session');
+    state.authenticated = Boolean(session.authenticated);
+    state.csrfToken = session.csrfToken || '';
+    state.providerConfigured = Boolean(session.providerConfigured);
+    if (state.authenticated) {
+      await restoreConversation();
+      await refreshData();
+    } else render();
+  } catch (error) {
+    state.notice = { type: 'error', text: error.message };
+    render();
+  }
+}
+
+async function submitLogin(password) {
+  state.busy = true;
+  state.notice = null;
+  render();
+  try {
+    const session = await request('/api/login', { method: 'POST', body: JSON.stringify({ password }) });
+    state.authenticated = Boolean(session.authenticated);
+    state.csrfToken = session.csrfToken || '';
+    const status = await request('/api/session');
+    state.providerConfigured = Boolean(status.providerConfigured);
+    state.section = 'assistant';
+    await restoreConversation();
+    await refreshData();
+  } catch (error) {
+    state.notice = { type: 'error', text: error.message };
+    render();
+  } finally {
+    state.busy = false;
+    render();
+  }
+}
+
+async function submitChat(message) {
+  state.busy = true;
+  state.notice = null;
+  state.messages.push({ role: 'user', text: message });
+  render();
+  try {
+    const payload = { message };
+    if (state.conversationId) payload.conversationId = state.conversationId;
+    const result = await request('/api/chat', { method: 'POST', body: JSON.stringify(payload) });
+    state.messages.push({ role: 'assistant', text: String(result.message || 'A draft is ready for review.') });
+    state.conversationId = result.conversationId || state.conversationId;
+    if (state.conversationId) localStorage.setItem('arlotech-conversation-id', state.conversationId);
+    if (Number.isSafeInteger(result.tokens)) state.tokensThisSession += result.tokens;
+    if (result.proposal?.id) state.selectedProposalId = result.proposal.id;
+    await refreshData();
+  } catch (error) {
+    state.notice = { type: 'error', text: error.message };
+  } finally {
+    state.busy = false;
+    render();
+    app.querySelector('#message')?.focus();
+  }
+}
+
+async function performProposalAction(action, id) {
+  state.busy = true;
+  render();
+  try {
+    await request(`/api/proposals/${encodeURIComponent(id)}/${action}`, { method: 'POST', body: '{}' });
+    state.notice = { type: 'success', text: {
+      approve: 'The article change was published.', reject: 'The draft was rejected.', rollback: 'The publication was rolled back.'
+    }[action] };
+    state.showFullDraft = false;
+    await refreshData();
+  } catch (error) {
+    state.notice = { type: 'error', text: error.message };
+  } finally {
+    state.busy = false;
+    render();
+  }
+}
+
+function confirmAction(action, id) {
+  const proposal = state.proposals.find(item => item.id === id);
+  if (!proposal || state.busy) return;
+  const draft = proposal.draft || proposal;
+  const messages = {
+    approve: ['Approve and publish', `Publish “${draft.title}” on the Arlotech blog? This is an immediate live content change.`, 'Publish article'],
+    reject: ['Reject draft', `Reject “${draft.title}”? The proposal will stay in the activity history.`, 'Reject draft'],
+    rollback: ['Roll back publication', `Restore the previous blog content for “${draft.title}”?`, 'Roll back']
+  };
+  const [title, description, buttonLabel] = messages[action];
+  const dialog = app.querySelector('#confirmation');
+  dialog.querySelector('#dialog-title').textContent = title;
+  dialog.querySelector('#dialog-text').textContent = description;
+  const confirmButton = dialog.querySelector('#dialog-confirm');
+  confirmButton.textContent = buttonLabel;
+  confirmButton.className = `btn ${action === 'approve' ? 'btn-primary' : 'btn-danger'}`;
+  confirmButton.onclick = () => { dialog.close(); performProposalAction(action, id); };
+  dialog.showModal();
+}
+
+app.addEventListener('submit', event => {
+  if (event.target.id === 'login-form') {
+    event.preventDefault();
+    submitLogin(event.target.elements.password.value);
+  }
+  if (event.target.id === 'chat-form') {
+    event.preventDefault();
+    if (state.busy) return;
+    const message = event.target.elements.message.value.trim();
+    if (message) submitChat(message);
+  }
+});
+
+app.addEventListener('click', async event => {
+  const sectionButton = event.target.closest('[data-section]');
+  if (sectionButton) {
+    event.preventDefault();
+    state.section = sectionButton.dataset.section;
+    state.menuOpen = false;
+    state.notice = null;
+    location.hash = state.section;
+    render();
+    return;
+  }
+  const promptButton = event.target.closest('[data-prompt]');
+  if (promptButton) {
+    const composer = app.querySelector('#message');
+    composer.value = promptButton.dataset.prompt;
+    composer.focus();
+    return;
+  }
+  const proposalButton = event.target.closest('[data-proposal]');
+  if (proposalButton) {
+    state.selectedProposalId = proposalButton.dataset.proposal;
+    state.section = 'assistant';
+    state.showFullDraft = true;
+    location.hash = 'assistant';
+    render();
+    return;
+  }
+  const articleButton = event.target.closest('[data-article]');
+  if (articleButton) {
+    state.selectedArticleSlug = articleButton.dataset.article;
+    render();
+    return;
+  }
+  const confirmation = event.target.closest('[data-confirm]');
+  if (confirmation) {
+    confirmAction(confirmation.dataset.confirm, confirmation.dataset.id);
+    return;
+  }
+  const action = event.target.closest('[data-action]')?.dataset.action;
+  if (!action) return;
+  if (action === 'menu') state.menuOpen = !state.menuOpen;
+  if (action === 'close-menu') state.menuOpen = false;
+  if (action === 'toggle-content') state.showFullDraft = !state.showFullDraft;
+  if (action === 'cancel-confirm') { app.querySelector('#confirmation')?.close(); return; }
+  if (action === 'new-chat') {
+    state.messages = [];
+    state.conversationId = null;
+    state.selectedProposalId = null;
+    localStorage.removeItem('arlotech-conversation-id');
+  }
+  if (action === 'logout') {
+    try { await request('/api/logout', { method: 'POST', body: '{}' }); }
+    catch (error) { state.notice = { type: 'error', text: error.message }; render(); return; }
+    state.authenticated = false;
+    state.csrfToken = '';
+    state.providerConfigured = false;
+    state.messages = [];
+    state.conversationId = null;
+    localStorage.removeItem('arlotech-conversation-id');
+  }
+  render();
+});
+
+window.addEventListener('hashchange', () => {
+  const section = location.hash.slice(1);
+  if (sections.some(([id]) => id === section) && section !== state.section) {
+    state.section = section;
+    render();
+  }
+});
+
+boot();
