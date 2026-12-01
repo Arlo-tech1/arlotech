@@ -43,11 +43,15 @@ jobs:
             **/.git*
             **/.git*/**
             **/.github/**
+            **/.gitignore
             **/node_modules/**
             **/api/config.php
+            **/api/config.example.php
             **/api/posts.json
             **/.well-known/**
             **/*.zip
             **/*.tar
             **/*.tar.gz
+            **/uploads/**
+            README.md
             UPLOAD-INSTRUCTIONS.txt
