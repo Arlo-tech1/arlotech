@@ -21,10 +21,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          archive="arlotech-site-deploy.tar.gz"
-          tar -czf "$archive" --exclude='./.git' --exclude='./.github' --exclude='./.gitignore' --exclude='./node_modules' --exclude='./api/config.php' --exclude='./api/config.example.php' --exclude='./api/posts.json' --exclude='./.well-known' --exclude='./uploads' --exclude='*.zip' --exclude='*.tar' --exclude='*.tar.gz' --exclude='./README.md' --exclude='./UPLOAD-INSTRUCTIONS.txt' --exclude="./$archive" -C . .
-          if tar -tzf "$archive" | grep -Eq '(^|/)api/(config([.]example)?[.]php|posts[.]json)$|(^|/)([.]well-known|uploads)(/|$)'; then
-            echo "::error::The deployment archive includes cPanel-owned data."
+          mkdir -p .deploy-temp
+          archive=".deploy-temp/arlotech-site-deploy.tar.gz"
+          tar -czf "$archive" --exclude='./.deploy-temp' --exclude='./.deploy-temp/**' --exclude='./.git' --exclude='./.github' --exclude='./.gitignore' --exclude='./node_modules' --exclude='./api/config.php' --exclude='./api/config.example.php' --exclude='./api/posts.json' --exclude='./.well-known' --exclude='./uploads' --exclude='*.zip' --exclude='*.tar' --exclude='*.tar.gz' --exclude='./README.md' --exclude='./UPLOAD-INSTRUCTIONS.txt' -C . .
+          if tar -tzf "$archive" | grep -Eq '(^|/)api/(config([.]example)?[.]php|posts[.]json)$|(^|/)([.]well-known|uploads)(/|$)|(^|/)[.]deploy-temp(/|$)'; then
+            echo "::error::The deployment archive includes cPanel-owned or temporary files."
             exit 1
           fi
 
@@ -37,8 +38,9 @@ jobs:
           passphrase: ${{ secrets.CPANEL_SSH_PASSPHRASE }}
           port: 1023
           fingerprint: SHA256:njClsNvY5Apg7le5kzKHu8gTyqS3Fe2Nb+Xw9EF1A8c
-          source: arlotech-site-deploy.tar.gz
+          source: .deploy-temp/arlotech-site-deploy.tar.gz
           target: /home/arlotech
+          strip_components: 1
           overwrite: true
           rm: false
 
