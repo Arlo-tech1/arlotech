@@ -37,8 +37,8 @@ jobs:
           set -euo pipefail
           keys="$(ssh-keyscan -T 10 -p 1023 "$CPANEL_SSH_HOST" 2>/dev/null | ssh-keygen -lf /dev/stdin -E sha256)"
           printf '%s\n' "$keys" | awk '{print $2, $NF}'
-          printf '%s\n' "$keys" | grep -Fq 'SHA256:8JStj77sj14TOIKs3Onhc7vYDx5vrRu+wPGarLZ2z68 (RSA)'
-          printf '%s\n' "$keys" | grep -Fq 'SHA256:njClsNvY5Apq71e5kzKHu8gTyqS3Fe2Nb+Xw9EF1A8c (ED25519)'
+          printf '%s\n' "$keys" | grep -Fq 'SHA256:8JStj77sj14TOIKs3Onhc7vYDx5vrRu+wPGarLZ2z68'
+          printf '%s\n' "$keys" | grep -Fq 'SHA256:njClsNvY5Apq71e5kzKHu8gTyqS3Fe2Nb+Xw9EF1A8c'
 
       - name: Upload archive over SSH
         uses: appleboy/scp-action@ff85246acaad7bdce478db94a363cd2bf7c90345
