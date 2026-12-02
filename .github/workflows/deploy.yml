@@ -29,6 +29,14 @@ jobs:
             exit 1
           fi
 
+      - name: Inspect SSH host keys
+        shell: bash
+        env:
+          CPANEL_SSH_HOST: ${{ secrets.CPANEL_SSH_HOST }}
+        run: |
+          set -euo pipefail
+          ssh-keyscan -T 10 -p 1023 "$CPANEL_SSH_HOST" 2>/dev/null | ssh-keygen -lf /dev/stdin -E sha256 | awk '{print $2, $NF}'
+
       - name: Upload archive over SSH
         uses: appleboy/scp-action@ff85246acaad7bdce478db94a363cd2bf7c90345
         with:
