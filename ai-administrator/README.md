@@ -25,4 +25,4 @@ The repository's cPanel FTPS workflow excludes the Node application and its priv
 
 ## Scope
 
-This phase supports blog proposals and read-only questions about public website routes and metadata. Error Monitor and SEO & Performance inspect local HTML, metadata, asset references, robots.txt, and sitemap.xml. Runtime errors and measured performance require a running browser or monitoring integration. Source-level visual editing needs the editable React project. The current repository contains compiled frontend assets.
+This phase supports blog proposals and read-only questions about public website routes and metadata. Error Monitor and SEO & Performance inspect local HTML, metadata, image alt text, internal links, asset references, robots.txt, and sitemap.xml. Runtime errors and measured performance require a running browser or monitoring integration. Source-level visual editing needs the editable React project. The current repository contains compiled frontend assets.

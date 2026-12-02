@@ -62,6 +62,29 @@ test('classifies canonical sitemap omissions and duplicate URLs', async t => {
   assert.ok(result.findings.some(finding => finding.code === 'robots_sitemap_missing' && finding.severity === 'suspected'));
 });
 
+test('flags unverified internal routes and accepts scanned routes and external links', async t => {
+  const siteRoot = await fixture(t);
+  await mkdir(path.join(siteRoot, 'seo-pages'));
+  await writeFile(path.join(siteRoot, 'index.html'), `
+    <html><head><title>Home</title><meta name="description" content="Home">
+    <link rel="canonical" href="https://example.com/"></head><body>
+    <a href="/about">About</a><a href="/missing">Missing page</a>
+    <a href="https://outside.example/">External</a><a href="mailto:hello@example.com">Email</a>
+    </body></html>`);
+  await writeFile(path.join(siteRoot, 'seo-pages', 'about.html'), `
+    <html><head><title>About</title><meta name="description" content="About">
+    <link rel="canonical" href="https://example.com/about"></head></html>`);
+  await writeFile(path.join(siteRoot, 'robots.txt'), 'Sitemap: https://example.com/sitemap.xml');
+  await writeFile(path.join(siteRoot, 'sitemap.xml'),
+    '<urlset><url><loc>https://example.com/</loc></url><url><loc>https://example.com/about</loc></url></urlset>');
+
+  const result = await diagnoseSite({ siteRoot });
+  const linkFindings = result.findings.filter(finding => finding.code === 'unverified_internal_link');
+  assert.equal(linkFindings.length, 1);
+  assert.equal(linkFindings[0].evidence, '/missing');
+  assert.equal(linkFindings[0].severity, 'suspected');
+});
+
 test('limits page inspection to the site homepage and SEO pages', async t => {
   const siteRoot = await fixture(t);
   await mkdir(path.join(siteRoot, 'ai-administrator', 'public'), { recursive: true });

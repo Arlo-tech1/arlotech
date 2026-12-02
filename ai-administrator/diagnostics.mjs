@@ -101,13 +101,25 @@ function assetReferences(html) {
   return references;
 }
 
+function normalizeRoute(route) {
+  const normalized = route.replace(/\/{2,}/g, '/').replace(/\/$/, '');
+  return normalized || '/';
+}
+
+function internalLinks(html) {
+  return tags(html, 'a')
+    .filter(element => element.attributes.href)
+    .map(element => ({ value: element.attributes.href, line: element.line }));
+}
+
 export async function diagnoseSite({ siteRoot = defaultSiteRoot() } = {}) {
   const root = await realpath(siteRoot);
   const findings = [];
   const canonicalUrls = [];
   const pages = await htmlFiles(root);
-  let assetsChecked = 0;
-
+  const pageRecords = [];
+  const knownRoutes = new Set(['/']);
+  const siteHosts = new Set();
   for (const page of pages) {
     const actual = await realpath(page);
     if (!inside(root, actual)) continue;
@@ -115,15 +127,30 @@ export async function diagnoseSite({ siteRoot = defaultSiteRoot() } = {}) {
     const html = (await readFile(actual, 'utf8')).replace(/<!--[\s\S]*?-->/g, comment =>
       comment.replace(/[^\n]/g, ' '));
     const head = html.match(/<head\b[^>]*>([\s\S]*?)<\/head\s*>/i)?.[1] ?? '';
+    const canonicals = tags(head, 'link')
+      .filter(item => item.attributes.rel?.toLowerCase().split(/\s+/).includes('canonical'))
+      .map(item => item.attributes.href?.trim() ?? '');
+    let route = relative === 'index.html' ? '/' : '';
+    for (const canonical of canonicals) {
+      try {
+        const url = new URL(canonical);
+        if (!['http:', 'https:'].includes(url.protocol)) continue;
+        route ||= url.pathname;
+        siteHosts.add(url.hostname.toLowerCase());
+        knownRoutes.add(normalizeRoute(url.pathname));
+      } catch {}
+    }
+    if (route) knownRoutes.add(normalizeRoute(route));
+    pageRecords.push({ page, actual, relative, html, head, canonicals, route });
+  }
+  let assetsChecked = 0;
+
+  for (const { actual, relative, html, head, canonicals, route } of pageRecords) {
     const titles = [...head.matchAll(/<title\b[^>]*>([\s\S]*?)<\/title\s*>/gi)]
       .map(match => match[1].replace(/\s+/g, ' ').trim());
     const descriptions = tags(head, 'meta')
       .filter(item => item.attributes.name?.toLowerCase() === 'description')
       .map(item => item.attributes.content?.trim() ?? '');
-    const canonicals = tags(head, 'link')
-      .filter(item => item.attributes.rel?.toLowerCase().split(/\s+/).includes('canonical'))
-      .map(item => item.attributes.href?.trim() ?? '');
-
     if (!titles.length || !titles[0]) add(findings, 'confirmed', 'missing_title', relative,
       'No nonempty <title> in <head>.', 'Add a descriptive page title.');
     if (titles.length > 1) add(findings, 'confirmed', 'multiple_titles', relative,
@@ -150,6 +177,34 @@ export async function diagnoseSite({ siteRoot = defaultSiteRoot() } = {}) {
     for (const image of tags(html, 'img')) {
       if (!Object.hasOwn(image.attributes, 'alt')) add(findings, 'confirmed', 'missing_image_alt', relative,
         image.attributes.src ?? image.tag.slice(0, 100), 'Add alternative text or an empty alt value for a decorative image.', image.line);
+    }
+
+    const baseUrl = canonicals.find(canonical => {
+      try {
+        return ['http:', 'https:'].includes(new URL(canonical).protocol);
+      } catch {
+        return false;
+      }
+    }) ?? new URL(route || '/', 'https://arlotech.local').href;
+    for (const link of internalLinks(html)) {
+      if (link.value.startsWith('#') || /^(?:mailto|tel|javascript|data):/i.test(link.value.trim())) continue;
+      let url;
+      try {
+        url = new URL(link.value, baseUrl);
+      } catch {
+        add(findings, 'suspected', 'invalid_internal_link', relative, link.value,
+          'Review this link because its URL could not be resolved.', link.line);
+        continue;
+      }
+      if (!['http:', 'https:'].includes(url.protocol)) continue;
+      const isInternal = url.hostname.toLowerCase() === 'arlotech.local' ||
+        siteHosts.has(url.hostname.toLowerCase());
+      if (!isInternal) continue;
+      const normalized = normalizeRoute(url.pathname);
+      if (!knownRoutes.has(normalized)) {
+        add(findings, 'suspected', 'unverified_internal_link', relative, link.value,
+          'This internal route is not present in the scanned public pages. Confirm that it resolves on the website.', link.line);
+      }
     }
 
     for (const reference of assetReferences(html)) {
@@ -223,7 +278,7 @@ export async function diagnoseSite({ siteRoot = defaultSiteRoot() } = {}) {
   return {
     checkedAt: new Date().toISOString(),
     summary: {
-      pagesChecked: pages.length,
+      pagesChecked: pageRecords.length,
       assetsChecked,
       findingsBySeverity: Object.fromEntries(['confirmed', 'suspected', 'info'].map(severity => [
         severity, findings.filter(finding => finding.severity === severity).length
