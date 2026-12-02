@@ -22,7 +22,7 @@ jobs:
           key: ${{ secrets.CPANEL_SSH_KEY }}
           passphrase: ${{ secrets.CPANEL_SSH_PASSPHRASE }}
           port: 1023
-          fingerprint: SHA256:njClsNvY5Apq71e5kzKHu8gTyqS3Fe2Nb+Xw9EF1A8c
+          fingerprint: SHA256:4cNDTyaUjSt95TAyaWh59JGUxTTC2esaqCgzb0UdYNU
           command_timeout: 5m
           script: |
             set -e
