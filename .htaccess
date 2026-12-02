@@ -19,6 +19,7 @@
   RewriteRule ^blog/website-speed-matters/?$ /seo-pages/blog/website-speed-matters.html [L]
   RewriteRule ^blog/ai-tools-every-entrepreneur-should-know/?$ /seo-pages/blog/ai-tools-every-entrepreneur-should-know.html [L]
   RewriteRule ^contact/?$ /seo-pages/contact.html [L]
+  RewriteRule ^admin/?$ /admin-legacy.html [L]
   RewriteRule ^privacy/?$ /seo-pages/privacy.html [L]
   RewriteRule ^terms/?$ /seo-pages/terms.html [L]
 

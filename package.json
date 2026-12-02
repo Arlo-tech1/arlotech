@@ -1,8 +1,20 @@
 {
   "name": "arlotech-workspace",
   "private": true,
+  "type": "module",
   "scripts": {
-    "dev": "npm --prefix ai-administrator run dev",
+    "dev": "vite --host 127.0.0.1",
+    "dev:admin": "npm --prefix ai-administrator run dev",
+    "build": "vite build && node scripts/prepare-site-build.mjs",
+    "preview": "vite preview --host 127.0.0.1",
     "test": "npm --prefix ai-administrator test"
+  },
+  "dependencies": {
+    "@fontsource-variable/bricolage-grotesque": "5.3.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "vite": "8.3.5"
   }
 }

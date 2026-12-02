@@ -19,7 +19,15 @@ jobs:
         with:
           node-version: '22'
           cache: npm
-          cache-dependency-path: ai-administrator/package-lock.json
+          cache-dependency-path: |
+            package-lock.json
+            ai-administrator/package-lock.json
+
+      - name: Install website dependencies
+        run: npm ci
+
+      - name: Build cPanel website bundle
+        run: npm run build
 
       - name: Install administrator dependencies
         run: npm ci --prefix ai-administrator
@@ -63,7 +71,7 @@ jobs:
           password: ${{ secrets.CPANEL_FTP_PASSWORD }}
           protocol: ftps
           port: 21
-          local-dir: ./
+          local-dir: ./site-build/
           server-dir: ./
           exclude: |
             **/.git*
@@ -79,6 +87,7 @@ jobs:
             **/api/config.php
             **/api/config.example.php
             **/api/posts.json
+            **/api/reviews-store.php
             **/.well-known/**
             **/*.zip
             **/*.tar
