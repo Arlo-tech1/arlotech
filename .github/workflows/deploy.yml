@@ -14,48 +14,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Check out repository
-        uses: actions/checkout@v6
-
-      - name: Create archive without cPanel-owned files
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p .deploy-temp
-          archive=".deploy-temp/arlotech-site-deploy.tar.gz"
-          tar -czf "$archive" --exclude='./.deploy-temp' --exclude='./.deploy-temp/**' --exclude='./.git' --exclude='./.github' --exclude='./.gitignore' --exclude='./node_modules' --exclude='./api/config.php' --exclude='./api/config.example.php' --exclude='./api/posts.json' --exclude='./.well-known' --exclude='./uploads' --exclude='*.zip' --exclude='*.tar' --exclude='*.tar.gz' --exclude='./README.md' --exclude='./UPLOAD-INSTRUCTIONS.txt' -C . .
-          if tar -tzf "$archive" | grep -Eq '(^|/)api/(config([.]example)?[.]php|posts[.]json)$|(^|/)([.]well-known|uploads)(/|$)|(^|/)[.]deploy-temp(/|$)'; then
-            echo "::error::The deployment archive includes cPanel-owned or temporary files."
-            exit 1
-          fi
-
-      - name: Verify cPanel SSH host keys
-        shell: bash
-        env:
-          CPANEL_SSH_HOST: ${{ secrets.CPANEL_SSH_HOST }}
-        run: |
-          set -euo pipefail
-          keys="$(ssh-keyscan -T 10 -p 1023 "$CPANEL_SSH_HOST" 2>/dev/null | ssh-keygen -lf /dev/stdin -E sha256)"
-          printf '%s\n' "$keys" | awk '{print $2, $NF}'
-          printf '%s\n' "$keys" | grep -Fq 'SHA256:8JStj77sj14TOIKs3Onhc7vYDx5vrRu+wPGarLZ2z68'
-          printf '%s\n' "$keys" | grep -Fq 'SHA256:njClsNvY5Apq71e5kzKHu8gTyqS3Fe2Nb+Xw9EF1A8c'
-
-      - name: Upload archive over SSH
-        uses: appleboy/scp-action@ff85246acaad7bdce478db94a363cd2bf7c90345
-        with:
-          host: ${{ secrets.CPANEL_SSH_HOST }}
-          username: ${{ secrets.CPANEL_SSH_USERNAME }}
-          key: ${{ secrets.CPANEL_SSH_KEY }}
-          passphrase: ${{ secrets.CPANEL_SSH_PASSPHRASE }}
-          port: 1023
-          fingerprint: SHA256:njClsNvY5Apq71e5kzKHu8gTyqS3Fe2Nb+Xw9EF1A8c
-          source: .deploy-temp/arlotech-site-deploy.tar.gz
-          target: /home/arlotech
-          strip_components: 1
-          overwrite: true
-          rm: false
-
-      - name: Extract into public_html
+      - name: Deploy from GitHub to cPanel
         uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2
         with:
           host: ${{ secrets.CPANEL_SSH_HOST }}
@@ -64,12 +23,22 @@ jobs:
           passphrase: ${{ secrets.CPANEL_SSH_PASSPHRASE }}
           port: 1023
           fingerprint: SHA256:njClsNvY5Apq71e5kzKHu8gTyqS3Fe2Nb+Xw9EF1A8c
-          command_timeout: 2m
+          command_timeout: 5m
           script: |
             set -e
+            repo_dir="$HOME/arlotech-deploy-source"
             archive="$HOME/arlotech-site-deploy.tar.gz"
             test -d "$HOME/public_html"
-            test -f "$archive"
-            tar -tzf "$archive" >/dev/null
+            if [ ! -d "$repo_dir/.git" ]; then
+              git clone --depth=1 --branch main https://github.com/ekundayochristopher335711-sudo/arlotech.git "$repo_dir"
+            else
+              git -C "$repo_dir" fetch --depth=1 origin main
+              git -C "$repo_dir" reset --hard origin/main
+            fi
+            tar -czf "$archive" --exclude='./.git' --exclude='./.github' --exclude='./.gitignore' --exclude='./node_modules' --exclude='./api/config.php' --exclude='./api/config.example.php' --exclude='./api/posts.json' --exclude='./.well-known' --exclude='./uploads' --exclude='*.zip' --exclude='*.tar' --exclude='*.tar.gz' --exclude='./README.md' --exclude='./UPLOAD-INSTRUCTIONS.txt' -C "$repo_dir" .
+            if tar -tzf "$archive" | grep -Eq '(^|/)api/(config([.]example)?[.]php|posts[.]json)$|(^|/)([.]well-known|uploads)(/|$)'; then
+              echo "Deployment archive contains cPanel-owned data."
+              exit 1
+            fi
             tar --no-same-owner -xzf "$archive" -C "$HOME/public_html"
             rm -f "$archive"
