@@ -1,57 +1,62 @@
-name: Deploy to cPanel
+name: Deploy ARLotech site to cPanel
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    steps:
-      - name: Check cPanel FTP secrets
-        id: ftp
-        shell: bash
-        env:
-          FTP_SERVER: ${{ secrets.CPANEL_FTP_SERVER }}
-          FTP_USERNAME: ${{ secrets.CPANEL_FTP_USERNAME }}
-          FTP_PASSWORD: ${{ secrets.CPANEL_FTP_PASSWORD }}
-        run: |
-          if [[ -n "$FTP_SERVER" && -n "$FTP_USERNAME" && -n "$FTP_PASSWORD" ]]; then
-            echo "ready=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::cPanel FTP secrets are missing; deployment skipped."
-          fi
 
+    steps:
       - name: Check out repository
-        if: steps.ftp.outputs.ready == 'true'
         uses: actions/checkout@v6
 
-      - name: Deploy site with FTPS
-        if: steps.ftp.outputs.ready == 'true'
-        uses: SamKirkland/FTP-Deploy-Action@110f9186c050f71550953127052e77650219c287
+      - name: Create archive without cPanel-owned files
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="arlotech-site-deploy.tar.gz"
+          tar -czf "$archive" --exclude='./.git' --exclude='./.github' --exclude='./.gitignore' --exclude='./node_modules' --exclude='./api/config.php' --exclude='./api/config.example.php' --exclude='./api/posts.json' --exclude='./.well-known' --exclude='./uploads' --exclude='*.zip' --exclude='*.tar' --exclude='*.tar.gz' --exclude='./README.md' --exclude='./UPLOAD-INSTRUCTIONS.txt' --exclude="./$archive" -C . .
+          if tar -tzf "$archive" | grep -Eq '(^|/)api/(config([.]example)?[.]php|posts[.]json)$|(^|/)([.]well-known|uploads)(/|$)'; then
+            echo "::error::The deployment archive includes cPanel-owned data."
+            exit 1
+          fi
+
+      - name: Upload archive over SSH
+        uses: appleboy/scp-action@ff85246acaad7bdce478db94a363cd2bf7c90345
         with:
-          server: ${{ secrets.CPANEL_FTP_SERVER }}
-          username: ${{ secrets.CPANEL_FTP_USERNAME }}
-          password: ${{ secrets.CPANEL_FTP_PASSWORD }}
-          protocol: ftps
-          port: 21
-          local-dir: ./
-          server-dir: ./
-          exclude: |
-            **/.git*
-            **/.git*/**
-            **/.github/**
-            **/.gitignore
-            **/node_modules/**
-            **/api/config.php
-            **/api/config.example.php
-            **/api/posts.json
-            **/.well-known/**
-            **/*.zip
-            **/*.tar
-            **/*.tar.gz
-            **/uploads/**
-            README.md
-            UPLOAD-INSTRUCTIONS.txt
+          host: ${{ secrets.CPANEL_SSH_HOST }}
+          username: ${{ secrets.CPANEL_SSH_USERNAME }}
+          key: ${{ secrets.CPANEL_SSH_KEY }}
+          passphrase: ${{ secrets.CPANEL_SSH_PASSPHRASE }}
+          port: 1023
+          fingerprint: SHA256:njClsNvY5Apg7le5kzKHu8gTyqS3Fe2Nb+Xw9EF1A8c
+          source: arlotech-site-deploy.tar.gz
+          target: /home/arlotech
+          overwrite: true
+          rm: false
+
+      - name: Extract into public_html
+        uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2
+        with:
+          host: ${{ secrets.CPANEL_SSH_HOST }}
+          username: ${{ secrets.CPANEL_SSH_USERNAME }}
+          key: ${{ secrets.CPANEL_SSH_KEY }}
+          passphrase: ${{ secrets.CPANEL_SSH_PASSPHRASE }}
+          port: 1023
+          fingerprint: SHA256:njClsNvY5Apg7le5kzKHu8gTyqS3Fe2Nb+Xw9EF1A8c
+          command_timeout: 2m
+          script: |
+            set -e
+            archive="$HOME/arlotech-site-deploy.tar.gz"
+            test -d "$HOME/public_html"
+            test -f "$archive"
+            tar -tzf "$archive" >/dev/null
+            tar --no-same-owner -xzf "$archive" -C "$HOME/public_html"
+            rm -f "$archive"
