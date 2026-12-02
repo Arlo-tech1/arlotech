@@ -26,7 +26,7 @@ await copyFile(
 const apiOutput = join(output, 'api');
 await mkdir(apiOutput, { recursive: true });
 for (const entry of await readdir(join(root, 'api'), { withFileTypes: true })) {
-  if (entry.isFile() && entry.name.endsWith('.php') && !['config.php', 'config.example.php'].includes(entry.name)) {
+  if (entry.isFile() && entry.name.endsWith('.php') && !['config.php', 'config.example.php', 'reviews-store.php'].includes(entry.name)) {
     await copyFile(join(root, 'api', entry.name), join(apiOutput, entry.name));
   } else if (entry.name === '.htaccess' && entry.isFile()) {
     await copyFile(join(root, 'api', entry.name), join(apiOutput, entry.name));
