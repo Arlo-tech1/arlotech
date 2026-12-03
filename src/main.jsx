@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import '@fontsource-variable/bricolage-grotesque/wght.css';
 import { contact, posts as starterPosts, projects, serviceItems } from './content.js';
@@ -140,6 +140,30 @@ function ProjectCard({ project, index = 0, compact = false }) {
   </Reveal>;
 }
 
+function HeroVideo() {
+  const videoRef = useRef(null);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const syncPlayback = () => {
+      if (motionPreference.matches) {
+        video.pause();
+        return;
+      }
+      video.play().catch(() => {});
+    };
+
+    syncPlayback();
+    motionPreference.addEventListener('change', syncPlayback);
+    return () => motionPreference.removeEventListener('change', syncPlayback);
+  }, []);
+
+  return <video ref={videoRef} className="hero-art__video" muted loop playsInline preload="none" poster="/media/hero-abstract-blue-poster.jpeg" aria-hidden="true">
+    <source src="/media/hero-abstract-blue.mp4" type="video/mp4" />
+  </video>;
+}
+
 function HomePage() {
   usePageMeta('Web Design & Digital Products in Lagos | Arlotech', 'Arlotech is an independent Lagos studio building clear, fast websites and digital products for ambitious businesses across Nigeria and beyond.', '/');
   const featured = projects.filter((project) => project.featured).slice(0, 6);
@@ -153,6 +177,7 @@ function HomePage() {
         <div className="hero__note"><span className="status-dot" /> Available for select projects</div>
       </div>
       <div className="hero-art" aria-label="Selected Arlotech projects">
+        <HeroVideo />
         <div className="hero-art__orbit" aria-hidden="true">Arlotech · design that works · </div>
         <a className="hero-shot hero-shot--main" href="https://breadwrapz.vercel.app/" target="_blank" rel="noreferrer" aria-label="Visit Breadwrapz project">
           <img src="/previews/breadwrapz.png" alt="Breadwrapz food brand website" fetchPriority="high" />

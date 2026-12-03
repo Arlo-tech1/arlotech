@@ -9,8 +9,19 @@ async function copyDirectory(source, target) {
   await cp(source, target, { recursive: true, force: true });
 }
 
-for (const folder of ['logos', 'previews', 'fonts', 'reviews']) {
-  await copyDirectory(join(root, folder), join(output, folder));
+const ownerPhotoFiles = new Set(['christopher.jpg', 'grandtech.jpg', 'maya.jpg', 'hero-team.jpg']);
+
+for (const folder of ['logos', 'previews', 'fonts', 'reviews', 'media']) {
+  if (folder === 'logos') {
+    await mkdir(join(output, folder), { recursive: true });
+    for (const entry of await readdir(join(root, folder), { withFileTypes: true })) {
+      if (entry.isFile() && !ownerPhotoFiles.has(entry.name.toLowerCase())) {
+        await copyFile(join(root, folder, entry.name), join(output, folder, entry.name));
+      }
+    }
+  } else {
+    await copyDirectory(join(root, folder), join(output, folder));
+  }
 }
 
 await copyFile(join(root, '.htaccess'), join(output, '.htaccess'));
@@ -38,7 +49,9 @@ for (const entry of await readdir(join(root, 'api'), { withFileTypes: true })) {
 const legacyAssets = join(output, 'assets');
 await mkdir(legacyAssets, { recursive: true });
 for (const entry of await readdir(join(root, 'assets'), { withFileTypes: true })) {
-  if (entry.isFile()) await copyFile(join(root, 'assets', entry.name), join(legacyAssets, entry.name));
+  if (entry.isFile() && !ownerPhotoFiles.has(entry.name.toLowerCase())) {
+    await copyFile(join(root, 'assets', entry.name), join(legacyAssets, entry.name));
+  }
 }
 
 for (const file of ['privacy.html', 'terms.html']) {

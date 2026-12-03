@@ -1,4 +1,4 @@
-import{u as j,r as d,j as e,L as x,P as b,I as l,s as n}from"./index-COY6nMqY.js?v=20261104-author-full-name";const f={name:"",company:"",type:"",budget:"",timeline:"",email:"",brief:""};function y(){j({title:"Contact Us: Hire a Web Designer in Lagos",description:"Get in touch with Arlotech for a free consultation. We build custom websites and web apps for businesses worldwide. Based in Lagos. Email: Outreach@arlotech.com.ng.",path:"/contact"});const[a,h]=d.useState(f),[o,i]=d.useState(""),t=s=>u=>h({...a,[s]:u.target.value}),r=()=>`Name: ${a.name}
+import{u as j,r as d,j as e,L as x,P as b,I as l,s as n}from"./index-COY6nMqY.js?v=20261104-author-full-name";const f={name:"",company:"",type:"",budget:"",timeline:"",email:"",brief:""};function y(){j({title:"Contact Us: Hire a Web Designer in Lagos",description:"Get in touch with Arlotech for a free consultation. We build custom websites and web apps for businesses worldwide. Based in Lagos. Email: info@arlotech.com.ng.",path:"/contact"});const[a,h]=d.useState(f),[o,i]=d.useState(""),t=s=>u=>h({...a,[s]:u.target.value}),r=()=>`Name: ${a.name}
 Company: ${a.company}
 Project: ${a.type}
 Budget: ${a.budget}

@@ -136,7 +136,7 @@ export const serviceItems = [
 ];
 
 export const contact = {
-  email: 'Outreach@arlotech.com.ng',
+  email: 'info@arlotech.com.ng',
   phone: '08130444086',
   whatsapp: 'https://wa.me/2348130444086',
   location: 'Lagos, Nigeria',
