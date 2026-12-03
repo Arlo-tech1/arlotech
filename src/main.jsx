@@ -140,7 +140,7 @@ function ProjectCard({ project, index = 0, compact = false }) {
   </Reveal>;
 }
 
-function HeroVideo() {
+function HeroVideo({ className = 'hero-art__video' }) {
   const videoRef = useRef(null);
 
   useEffect(() => {
@@ -159,7 +159,7 @@ function HeroVideo() {
     return () => motionPreference.removeEventListener('change', syncPlayback);
   }, []);
 
-  return <video ref={videoRef} className="hero-art__video" muted loop playsInline preload="none" poster="/media/hero-abstract-blue-poster.jpeg" aria-hidden="true">
+  return <video ref={videoRef} className={className} muted loop playsInline preload="none" poster="/media/hero-abstract-blue-poster.jpeg" aria-hidden="true">
     <source src="/media/hero-abstract-blue.mp4" type="video/mp4" />
   </video>;
 }
@@ -169,6 +169,7 @@ function HomePage() {
   const featured = projects.filter((project) => project.featured).slice(0, 6);
   return <Shell>
     <section className="hero wrap" id="top">
+      <HeroVideo className="hero__video" />
       <div className="hero__copy">
         <Kicker>Independent digital studio · Lagos, Nigeria</Kicker>
         <h1>Digital work<br />with <span className="type-accent">a point of view.</span></h1>
