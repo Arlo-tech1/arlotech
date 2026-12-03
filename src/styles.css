@@ -48,14 +48,9 @@ button { color: inherit; }
 
 .site-header { position: sticky; z-index: 30; top: 0; height: 82px; border-bottom: 1px solid rgba(18,35,56,.09); background: rgba(252,252,250,.92); backdrop-filter: blur(18px); }
 .header__inner { width: min(1380px, calc(100% - 72px)); height: 100%; margin: auto; display: flex; align-items: center; justify-content: space-between; }
-.brand { display: inline-flex; gap: 10px; align-items: center; width: max-content; font-family: var(--display); font-weight: 700; letter-spacing: -.06em; }
-.brand__mark { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px 10px 10px 2px; background: var(--ink); color: white; font-size: 20px; line-height: 1; letter-spacing: -.11em; }
-.brand__mark span { color: var(--lime); }
-.brand__name { font-size: 22px; }
-.brand__name span { font-weight: 500; }
+.brand { display: inline-flex; align-items: center; width: max-content; font-family: var(--display); font-weight: 600; letter-spacing: -.045em; }
+.brand__name { font-size: 23px; }
 .brand--light { color: white; }
-.brand--light .brand__mark { color: var(--ink); background: var(--lime); }
-.brand--light .brand__mark span { color: var(--blue); }
 .main-nav { display: flex; align-items: center; gap: clamp(20px, 3vw, 42px); }
 .main-nav > a:not(.nav-cta) { font-size: 13px; font-weight: 500; color: #48576a; transition: color .2s ease; }
 .main-nav > a:not(.nav-cta):hover { color: var(--blue); }
@@ -280,8 +275,7 @@ a:hover .arrow, button:hover .arrow { transform: translate(2px, -2px); }
   .wrap { width: calc(100% - 40px); }
   .site-header { height: 69px; }
   .header__inner { width: calc(100% - 40px); }
-  .brand__mark { width: 31px; height: 31px; }
-  .brand__name { font-size: 20px; }
+  .brand__name { font-size: 21px; }
   .menu-toggle { display: flex; width: 42px; height: 42px; flex-direction: column; justify-content: center; gap: 6px; align-items: center; border: 0; background: transparent; cursor: pointer; }
   .menu-toggle span { display: block; width: 20px; height: 1.5px; background: var(--ink); transition: transform .2s; }
   .menu-toggle[aria-expanded="true"] span:first-child { transform: translateY(3.8px) rotate(45deg); }

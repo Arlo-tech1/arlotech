@@ -63,8 +63,7 @@ function Arrow({ diagonal = false }) {
 
 function Brand({ light = false }) {
   return <a className={`brand${light ? ' brand--light' : ''}`} href="/" aria-label="Arlotech home">
-    <span className="brand__mark" aria-hidden="true">A<span>.</span></span>
-    <span className="brand__name">arlo<span>tech</span></span>
+    <span className="brand__name">Arlotech</span>
   </a>;
 }
 
