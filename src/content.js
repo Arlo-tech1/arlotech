@@ -1,63 +1,51 @@
 export const projects = [
   {
-    title: 'Breadwrapz', category: 'Food & lifestyle', group: 'Stores & brands',
-    summary: 'A bright, easy-to-order home for a Nigerian food brand.',
-    image: '/previews/breadwrapz.png', href: 'https://breadwrapz.vercel.app/',
-    number: '01', featured: true,
-  },
-  {
     title: 'Havenly', category: 'Real estate', group: 'Business & community',
     summary: 'A property experience that makes the next viewing feel simple.',
     image: '/previews/havenly.png', href: 'https://havenlyrealtors.vercel.app/',
-    number: '02', featured: true,
+    number: '01', featured: true,
   },
   {
     title: 'Itan Clothing', category: 'E-commerce', group: 'Stores & brands',
     summary: 'A considered storefront for a contemporary fashion label.',
     image: '/previews/itan-clothing.png', href: 'https://itan-clothing.vercel.app/',
-    number: '03', featured: true,
+    number: '02', featured: true,
   },
   {
     title: 'Olumide Adeyemi', category: 'Professional services', group: 'Business & community',
     summary: 'A calm, confident digital presence for a legal practice.',
     image: '/previews/olumideadeyemi.png', href: 'https://olumideadeyemi.vercel.app/',
-    number: '04', featured: false,
+    number: '03', featured: false,
   },
   {
     title: 'Aurum', category: 'Web application', group: 'Web apps',
     summary: 'A focused dashboard experience for a secure online platform.',
     image: '/previews/aurum.png', href: 'https://www.aurumite.com/',
-    number: '05', featured: true,
+    number: '04', featured: true,
   },
   {
     title: 'LFCI Iworoko', category: 'Community & faith', group: 'Business & community',
     summary: 'A welcoming online home for a growing church community.',
     image: '/previews/lfciworoko.png', href: 'https://lfciworoko.vercel.app/',
-    number: '06', featured: false,
+    number: '05', featured: false,
   },
   {
     title: 'FYPP', category: 'Apparel brand', group: 'Stores & brands',
     summary: 'A youthful brand site built to make every collection stand out.',
     image: '/previews/fypp.png', href: 'https://fyppng.vercel.app/',
-    number: '07', featured: false,
+    number: '06', featured: false,
   },
   {
     title: 'SYB Photographers', category: 'Photography', group: 'Creative & media',
     summary: 'An image-first portfolio that lets the work take the lead.',
     image: '/previews/sybphotographers.png', href: 'https://sybphotographers.vercel.app/',
-    number: '08', featured: true,
+    number: '07', featured: true,
   },
   {
     title: 'The Kingdom Channel', category: 'Faith & media', group: 'Creative & media',
     summary: 'A clear digital platform for a faith and media audience.',
     image: '/previews/kingdomchannel.png', href: 'https://kingdomchannel.vercel.app/',
-    number: '09', featured: false,
-  },
-  {
-    title: 'AuraIQ', category: 'Web application', group: 'Web apps',
-    summary: 'A polished product experience for an emerging digital platform.',
-    image: '/previews/auraiq.png', href: 'https://recalro.vercel.app/',
-    number: '10', featured: true,
+    number: '08', featured: false,
   },
 ];
 

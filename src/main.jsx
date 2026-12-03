@@ -181,16 +181,16 @@ function HomePage() {
         <div className="hero-art" aria-label="Selected Arlotech projects">
           <HeroVideo />
           <div className="hero-art__orbit" aria-hidden="true">Arlotech · design that works · </div>
-          <a className="hero-shot hero-shot--main" href="https://breadwrapz.vercel.app/" target="_blank" rel="noreferrer" aria-label="Visit Breadwrapz project">
-            <img src="/previews/breadwrapz.png" alt="Breadwrapz food brand website" fetchPriority="high" />
-            <span className="hero-shot__label"><b>Breadwrapz</b><small>Brand & e-commerce</small></span>
+          <a className="hero-shot hero-shot--main" href="https://havenlyrealtors.vercel.app/" target="_blank" rel="noreferrer" aria-label="Visit Havenly project">
+            <img src="/previews/havenly.png" alt="Havenly property discovery website" fetchPriority="high" />
+            <span className="hero-shot__label"><b>Havenly</b><small>Property discovery</small></span>
           </a>
           <a className="hero-shot hero-shot--side" href="https://www.aurumite.com/" target="_blank" rel="noreferrer" aria-label="Visit Aurum project">
             <img src="/previews/aurum.png" alt="Aurum web application preview" />
             <span className="hero-shot__tag">Aurum · product</span>
           </a>
           <div className="hero-art__stamp"><span>Good ideas<br />deserve good<br />digital homes.</span><i>↗</i></div>
-          <div className="hero-art__index">01 — 06<br /><span>Selected work</span></div>
+          <div className="hero-art__index">01 — 04<br /><span>Selected work</span></div>
         </div>
       </div>
     </section>
@@ -229,7 +229,7 @@ function WorkPage() {
   const [filter, setFilter] = useState('All work');
   const filters = ['All work', 'Stores & brands', 'Web apps', 'Business & community', 'Creative & media'];
   const filtered = useMemo(() => filter === 'All work' ? projects : projects.filter((project) => project.group === filter), [filter]);
-  return <Shell><PageIntro label="Selected work · 2022—now" title={<>A good idea,<br /><span>made real.</span></>} description="A growing collection of websites and digital products made with good people. Each one starts with a real business goal." side={<span>10 projects<br />across 5 industries</span>} />
+  return <Shell><PageIntro label="Selected work · 2022—now" title={<>A good idea,<br /><span>made real.</span></>} description="A growing collection of websites and digital products made with good people. Each one starts with a real business goal." side={<span>8 projects<br />across 5 industries</span>} />
     <section className="section wrap work-archive"><div className="filter-bar" role="group" aria-label="Filter projects">{filters.map((item) => <button type="button" className={filter === item ? 'is-active' : ''} onClick={() => setFilter(item)} aria-pressed={filter === item} key={item}>{item}</button>)}</div><div className="project-grid">{filtered.map((project, index) => <ProjectCard project={project} index={index} key={project.title} />)}</div></section>
     <section className="strip-cta wrap"><p>Have a project with a purpose?</p><a className="text-link" href="/contact">Let’s talk about it <Arrow diagonal /></a></section>
   </Shell>;
