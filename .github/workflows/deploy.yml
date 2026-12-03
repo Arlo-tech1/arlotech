@@ -75,27 +75,41 @@ jobs:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: verify
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
+      - name: Check out main
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
       - name: Download cPanel bundle
         uses: actions/download-artifact@v4
         with:
           name: cpanel-site-bundle
+          path: ${{ runner.temp }}/cpanel-site-bundle
 
-      - name: Copy bundle to cPanel over verified SSH
-        uses: appleboy/scp-action@ff85246acaad7bdce478db94a363cd2bf7c90345
-        with:
-          host: ${{ secrets.CPANEL_SSH_HOST }}
-          username: ${{ secrets.CPANEL_SSH_USERNAME }}
-          key: ${{ secrets.CPANEL_SSH_KEY }}
-          passphrase: ${{ secrets.CPANEL_SSH_PASSPHRASE }}
-          port: 1023
-          fingerprint: SHA256:ojV26tOiaJnDnKAc2aPRN9hkIG6UzeGvcs3vzBgUzrc
-          source: site-build.tar.gz
-          target: .
-          overwrite: true
-          command_timeout: 10m
+      - name: Publish build bundle to deployment branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          bundle="$RUNNER_TEMP/cpanel-site-bundle/site-build.tar.gz"
+          destination="$RUNNER_TEMP/cpanel-site-root"
+          test -f "$bundle"
+          mkdir -p "$destination"
+          tar -xzf "$bundle" -C "$destination"
+          test -f "$destination/index.html"
+          git checkout --orphan cpanel-release
+          git rm -r --cached --ignore-unmatch .
+          git clean -fdx
+          cp -a "$destination/." .
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add --all
+          git commit -m "Deploy site build from ${GITHUB_SHA}"
+          git push --force origin HEAD:cpanel-release
 
-      - name: Deploy bundle and preserve cPanel data
+      - name: Pull build from GitHub and deploy to cPanel
         uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2
         with:
           host: ${{ secrets.CPANEL_SSH_HOST }}
@@ -107,10 +121,17 @@ jobs:
           command_timeout: 10m
           script: |
             set -eu
-            archive="$HOME/site-build.tar.gz"
+            repo_dir="$HOME/arlotech-site-build"
+            archive="$HOME/arlotech-site-deploy.tar.gz"
             site_root="$HOME/public_html"
-            test -f "$archive"
             test -d "$site_root"
+            if [ ! -d "$repo_dir/.git" ]; then
+              git clone --depth=1 --branch cpanel-release https://github.com/ekundayochristopher335711-sudo/arlotech.git "$repo_dir"
+            else
+              git -C "$repo_dir" fetch --depth=1 origin cpanel-release
+              git -C "$repo_dir" reset --hard FETCH_HEAD
+            fi
+            tar -czf "$archive" --exclude='./.git' -C "$repo_dir" .
             if tar -tzf "$archive" | grep -Eq '(^|/)api/(config([.]example)?[.]php|posts[.]json|reviews-store[.]php)$|(^|/)(uploads|[.]well-known|ai-administrator)(/|$)'; then
               echo "Deployment archive contains server-owned data."
               exit 1
