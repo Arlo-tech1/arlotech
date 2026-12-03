@@ -1,4 +1,4 @@
-name: Deploy to cPanel
+name: Deploy Arlotech site to cPanel
 
 on:
   push:
@@ -6,6 +6,9 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   verify:
@@ -38,60 +41,93 @@ jobs:
       - name: Check PHP syntax
         run: php -l api/posts.php
 
+      - name: Verify deployment bundle excludes server data
+        shell: bash
+        run: |
+          test -f site-build/index.html
+          for path in \
+            api/config.php \
+            api/config.example.php \
+            api/posts.json \
+            api/reviews-store.php \
+            uploads \
+            .well-known \
+            ai-administrator; do
+            if [ -e "site-build/$path" ]; then
+              echo "Refusing to deploy server-owned path: $path"
+              exit 1
+            fi
+          done
+          tar -czf site-build.tar.gz -C site-build .
+          if tar -tzf site-build.tar.gz | grep -Eq '(^|/)api/(config([.]example)?[.]php|posts[.]json|reviews-store[.]php)$|(^|/)(uploads|[.]well-known|ai-administrator)(/|$)'; then
+            echo 'Deployment archive contains server-owned data.'
+            exit 1
+          fi
+
+      - name: Upload cPanel bundle artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: cpanel-site-bundle
+          path: site-build.tar.gz
+          retention-days: 1
+
   deploy:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: verify
     runs-on: ubuntu-latest
     steps:
-      - name: Check cPanel FTP secrets
-        id: ftp
-        shell: bash
-        env:
-          FTP_SERVER: ${{ secrets.CPANEL_FTP_SERVER }}
-          FTP_USERNAME: ${{ secrets.CPANEL_FTP_USERNAME }}
-          FTP_PASSWORD: ${{ secrets.CPANEL_FTP_PASSWORD }}
-        run: |
-          if [[ -n "$FTP_SERVER" && -n "$FTP_USERNAME" && -n "$FTP_PASSWORD" ]]; then
-            echo "ready=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::cPanel FTP secrets are missing; deployment skipped."
-          fi
-
-      - name: Check out repository
-        if: steps.ftp.outputs.ready == 'true'
-        uses: actions/checkout@v6
-
-      - name: Deploy site with FTPS
-        if: steps.ftp.outputs.ready == 'true'
-        uses: SamKirkland/FTP-Deploy-Action@110f9186c050f71550953127052e77650219c287
+      - name: Download cPanel bundle
+        uses: actions/download-artifact@v4
         with:
-          server: ${{ secrets.CPANEL_FTP_SERVER }}
-          username: ${{ secrets.CPANEL_FTP_USERNAME }}
-          password: ${{ secrets.CPANEL_FTP_PASSWORD }}
-          protocol: ftps
-          port: 21
-          local-dir: ./site-build/
-          server-dir: ./
-          exclude: |
-            **/.git*
-            **/.git*/**
-            **/.github/**
-            **/.gitignore
-            **/node_modules/**
-            ai-administrator/**
-            **/ai-administrator/**
-            package.json
-            package-lock.json
-            **/.env*
-            **/api/config.php
-            **/api/config.example.php
-            **/api/posts.json
-            **/api/reviews-store.php
-            **/.well-known/**
-            **/*.zip
-            **/*.tar
-            **/*.tar.gz
-            **/uploads/**
-            README.md
-            UPLOAD-INSTRUCTIONS.txt
+          name: cpanel-site-bundle
+
+      - name: Copy bundle to cPanel over verified SSH
+        uses: appleboy/scp-action@ff85246acaad7bdce478db94a363cd2bf7c90345
+        with:
+          host: ${{ secrets.CPANEL_SSH_HOST }}
+          username: ${{ secrets.CPANEL_SSH_USERNAME }}
+          key: ${{ secrets.CPANEL_SSH_KEY }}
+          passphrase: ${{ secrets.CPANEL_SSH_PASSPHRASE }}
+          port: 1023
+          fingerprint: SHA256:ojV26tOiaJnDnKAc2aPRN9hkIG6UzeGvcs3vzBgUzrc
+          source: site-build.tar.gz
+          target: .
+          overwrite: true
+          command_timeout: 10m
+
+      - name: Deploy bundle and preserve cPanel data
+        uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2
+        with:
+          host: ${{ secrets.CPANEL_SSH_HOST }}
+          username: ${{ secrets.CPANEL_SSH_USERNAME }}
+          key: ${{ secrets.CPANEL_SSH_KEY }}
+          passphrase: ${{ secrets.CPANEL_SSH_PASSPHRASE }}
+          port: 1023
+          fingerprint: SHA256:ojV26tOiaJnDnKAc2aPRN9hkIG6UzeGvcs3vzBgUzrc
+          command_timeout: 10m
+          script: |
+            set -eu
+            archive="$HOME/site-build.tar.gz"
+            site_root="$HOME/public_html"
+            test -f "$archive"
+            test -d "$site_root"
+            if tar -tzf "$archive" | grep -Eq '(^|/)api/(config([.]example)?[.]php|posts[.]json|reviews-store[.]php)$|(^|/)(uploads|[.]well-known|ai-administrator)(/|$)'; then
+              echo "Deployment archive contains server-owned data."
+              exit 1
+            fi
+            if tar -tzf "$archive" | grep -Eq '(^|/)\.\.(/|$)|^/'; then
+              echo "Deployment archive contains an unsafe path."
+              exit 1
+            fi
+            tar --no-same-owner -xzf "$archive" -C "$site_root"
+            rm -f "$archive"
+            for stale in \
+              logos/christopher.jpg \
+              logos/grandtech.jpg \
+              logos/maya.jpg \
+              assets/hero-team.jpg \
+              previews/auraiq.png \
+              previews/breadwrapz.png \
+              previews/breadwrapz.svg; do
+              rm -f "$site_root/$stale"
+            done
