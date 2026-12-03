@@ -64,7 +64,8 @@ a:hover .arrow, button:hover .arrow { transform: translate(2px, -2px); }
 .eyebrow__dot { width: 7px; height: 7px; flex: 0 0 7px; border-radius: 50%; background: var(--blue); }
 .eyebrow--light { color: rgba(255,255,255,.63); }
 .eyebrow--light .eyebrow__dot { background: var(--lime); }
-.hero { position: relative; isolation: isolate; display: grid; grid-template-columns: 1fr .94fr; gap: 30px; align-items: center; min-height: 720px; padding-top: 78px; padding-bottom: 94px; }
+.hero { position: relative; isolation: isolate; min-height: 720px; padding-top: 78px; padding-bottom: 94px; }
+.hero__inner { display: grid; grid-template-columns: 1fr .94fr; gap: 30px; align-items: center; min-height: 548px; }
 .hero__video { position: absolute; z-index: -2; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .43; pointer-events: none; }
 .hero::before { position: absolute; z-index: -1; inset: 0; background: linear-gradient(90deg, rgba(252,252,250,.95) 0%, rgba(252,252,250,.86) 44%, rgba(252,252,250,.52) 100%); content: ''; }
 .hero__copy { position: relative; z-index: 2; padding: 6px 0 8px 15px; }
@@ -267,7 +268,8 @@ a:hover .arrow, button:hover .arrow { transform: translate(2px, -2px); }
 @media (max-width: 1000px) {
   .wrap { width: min(var(--wrap), calc(100% - 56px)); }
   .header__inner { width: calc(100% - 48px); }
-  .hero { grid-template-columns: 1fr .9fr; min-height: 640px; padding-top: 65px; }
+  .hero { min-height: 640px; padding-top: 65px; }
+  .hero__inner { grid-template-columns: 1fr .9fr; min-height: 481px; }
   .hero h1 { font-size: clamp(59px, 8vw, 83px); }
   .hero-art { min-height: 400px; }
   .hero-shot--main { height: 275px; }
@@ -292,7 +294,8 @@ a:hover .arrow, button:hover .arrow { transform: translate(2px, -2px); }
   .main-nav.is-open { display: flex; }
   .main-nav > a:not(.nav-cta) { padding: 14px 4px; border-bottom: 1px solid var(--line); font-size: 14px; }
   .main-nav .nav-cta { justify-content: space-between; margin-top: 15px; }
-  .hero { display: flex; min-height: initial; flex-direction: column; align-items: stretch; gap: 22px; padding-top: 72px; padding-bottom: 68px; }
+  .hero { min-height: initial; padding-top: 72px; padding-bottom: 68px; }
+  .hero__inner { display: flex; min-height: initial; flex-direction: column; align-items: stretch; gap: 22px; }
   .hero::before { background: linear-gradient(180deg, rgba(252,252,250,.95) 0%, rgba(252,252,250,.82) 46%, rgba(252,252,250,.52) 100%); }
   .hero__copy { width: 100%; min-width: 0; padding: 0; }
   .eyebrow { margin-bottom: 17px; font-size: 9px; }

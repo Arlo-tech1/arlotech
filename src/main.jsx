@@ -168,28 +168,30 @@ function HomePage() {
   usePageMeta('Web Design & Digital Products in Lagos | Arlotech', 'Arlotech is an independent Lagos studio building clear, fast websites and digital products for ambitious businesses across Nigeria and beyond.', '/');
   const featured = projects.filter((project) => project.featured).slice(0, 6);
   return <Shell>
-    <section className="hero wrap" id="top">
+    <section className="hero" id="top">
       <HeroVideo className="hero__video" />
-      <div className="hero__copy">
-        <Kicker>Independent digital studio · Lagos, Nigeria</Kicker>
-        <h1>Digital work<br />with <span className="type-accent">a point of view.</span></h1>
-        <p className="hero__intro">We build clear, considered websites and digital products that help good businesses move forward.</p>
-        <div className="hero__actions"><a className="button button--dark" href="/work">See our work <Arrow diagonal /></a><a className="text-link" href="/services">What we do <Arrow /></a></div>
-        <div className="hero__note"><span className="status-dot" /> Available for select projects</div>
-      </div>
-      <div className="hero-art" aria-label="Selected Arlotech projects">
-        <HeroVideo />
-        <div className="hero-art__orbit" aria-hidden="true">Arlotech · design that works · </div>
-        <a className="hero-shot hero-shot--main" href="https://breadwrapz.vercel.app/" target="_blank" rel="noreferrer" aria-label="Visit Breadwrapz project">
-          <img src="/previews/breadwrapz.png" alt="Breadwrapz food brand website" fetchPriority="high" />
-          <span className="hero-shot__label"><b>Breadwrapz</b><small>Brand & e-commerce</small></span>
-        </a>
-        <a className="hero-shot hero-shot--side" href="https://www.aurumite.com/" target="_blank" rel="noreferrer" aria-label="Visit Aurum project">
-          <img src="/previews/aurum.png" alt="Aurum web application preview" />
-          <span className="hero-shot__tag">Aurum · product</span>
-        </a>
-        <div className="hero-art__stamp"><span>Good ideas<br />deserve good<br />digital homes.</span><i>↗</i></div>
-        <div className="hero-art__index">01 — 06<br /><span>Selected work</span></div>
+      <div className="hero__inner wrap">
+        <div className="hero__copy">
+          <Kicker>Independent digital studio · Lagos, Nigeria</Kicker>
+          <h1>Digital work<br />with <span className="type-accent">a point of view.</span></h1>
+          <p className="hero__intro">We build clear, considered websites and digital products that help good businesses move forward.</p>
+          <div className="hero__actions"><a className="button button--dark" href="/work">See our work <Arrow diagonal /></a><a className="text-link" href="/services">What we do <Arrow /></a></div>
+          <div className="hero__note"><span className="status-dot" /> Available for select projects</div>
+        </div>
+        <div className="hero-art" aria-label="Selected Arlotech projects">
+          <HeroVideo />
+          <div className="hero-art__orbit" aria-hidden="true">Arlotech · design that works · </div>
+          <a className="hero-shot hero-shot--main" href="https://breadwrapz.vercel.app/" target="_blank" rel="noreferrer" aria-label="Visit Breadwrapz project">
+            <img src="/previews/breadwrapz.png" alt="Breadwrapz food brand website" fetchPriority="high" />
+            <span className="hero-shot__label"><b>Breadwrapz</b><small>Brand & e-commerce</small></span>
+          </a>
+          <a className="hero-shot hero-shot--side" href="https://www.aurumite.com/" target="_blank" rel="noreferrer" aria-label="Visit Aurum project">
+            <img src="/previews/aurum.png" alt="Aurum web application preview" />
+            <span className="hero-shot__tag">Aurum · product</span>
+          </a>
+          <div className="hero-art__stamp"><span>Good ideas<br />deserve good<br />digital homes.</span><i>↗</i></div>
+          <div className="hero-art__index">01 — 06<br /><span>Selected work</span></div>
+        </div>
       </div>
     </section>
 
