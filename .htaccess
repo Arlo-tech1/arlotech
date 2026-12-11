@@ -9,6 +9,19 @@ ErrorDocument 404 /seo-pages/not-found.html
   Header always set X-Robots-Tag "noindex, nofollow" "expr=req('Host') !~ m#^(?:www[.])?arlotech[.]com[.]ng(?::[0-9]+)?$#i"
 </IfModule>
 
+# Match the served document as well as the request URI: cPanel rewrites can
+# change the URI before mod_headers evaluates the route-specific expressions.
+<FilesMatch "^(?:admin|not-found)[.]html$">
+  <IfModule mod_headers.c>
+    Header always set X-Robots-Tag "noindex, nofollow, nosnippet"
+  </IfModule>
+</FilesMatch>
+<FilesMatch "^reviews[.]html$">
+  <IfModule mod_headers.c>
+    Header always set X-Robots-Tag "noindex, follow"
+  </IfModule>
+</FilesMatch>
+
 <FilesMatch "^(?:favicon[.]ico|favicon(?:-[0-9]+x[0-9]+)?[.](?:svg|png)|apple-touch-icon[.]png|mask-icon[.]svg)$">
   <IfModule mod_headers.c>
     Header set Cache-Control "public, max-age=86400, must-revalidate"
