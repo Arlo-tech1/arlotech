@@ -75,12 +75,12 @@ test('drafts are excluded while legacy posts without a status remain published',
   assert.deepEqual(normalizePublishedPosts(payload).map(post => post.slug), ['existing-article', 'live']);
 });
 
-test('missing images can use a known cover but explicitly clearing an image is respected', () => {
-  const preserved = normalizePublishedPosts([serverPost], [seed])[0];
+test('missing images never inherit demo art, while uploaded images remain visible', () => {
+  const missing = normalizePublishedPosts([serverPost], [seed])[0];
   const cleared = normalizePublishedPosts([{ ...serverPost, image: '' }], [seed])[0];
   const edited = normalizePublishedPosts([{ ...serverPost, image: 'uploads/new-cover.png', imageAlt: 'The updated cover' }], [seed])[0];
-  assert.equal(preserved.cover, seed.cover);
-  assert.equal(preserved.coverAlt, seed.coverAlt);
+  assert.equal(missing.cover, '');
+  assert.equal(missing.coverAlt, '');
   assert.equal(cleared.cover, '');
   assert.equal(cleared.coverAlt, '');
   assert.equal(edited.cover, '/uploads/new-cover.png');
