@@ -178,7 +178,9 @@ jobs:
             chmod 600 "$backup"
             test -s "$backup"
             echo "Private predeployment site backup verified; no existing backups deleted."
-            tar --no-same-owner -xf "$archive" -C "$site_root"
+            # Keep existing public_html permissions while unpacking a site update.
+            # In particular, the archived ./ directory must never change the web root to 0700.
+            tar --no-same-owner --no-overwrite-dir -xf "$archive" -C "$site_root"
             test -s "$site_root/index.html"
             rm -f "$archive"
             # Never delete unrelated public assets during normal deployment.

@@ -1,0 +1,74 @@
+name: Safely restore Arlotech website file permissions
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/repair-cpanel-permissions.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  guarded-permission-recovery:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Inspect and repair only web-public permissions
+        uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2
+        with:
+          host: ${{ secrets.CPANEL_SSH_HOST }}
+          username: ${{ secrets.CPANEL_SSH_USERNAME }}
+          key: ${{ secrets.CPANEL_SSH_KEY }}
+          passphrase: ${{ secrets.CPANEL_SSH_PASSPHRASE }}
+          port: 1023
+          fingerprint: SHA256:ojV26tOiaJnDnKAc2aPRN9hkIG6UzeGvcs3vzBgUzrc
+          command_timeout: 3m
+          script: |
+            set -eu
+            root="$HOME/public_html"
+            test -d "$root"
+            test -s "$root/index.html"
+            before=$(stat -c '%a' "$root")
+            echo "public_html permissions before: $before"
+            case "$before" in
+              700)
+                chmod 755 "$root"
+                echo "Changed public_html from 700 to 755."
+                ;;
+              750|755)
+                echo "public_html already has an expected directory mode."
+                ;;
+              *)
+                echo "Unexpected public_html mode: refusing to guess."
+                exit 1
+                ;;
+            esac
+            # These folders contain static, public website files from the audited build.
+            # Leave private APIs, uploads, .well-known, reviews data and the AI service alone.
+            for name in assets case-studies fonts logos media portraits previews seasonal seo-pages; do
+              folder="$root/$name"
+              if [ -d "$folder" ]; then
+                find "$folder" -type d -perm 0700 -exec chmod 755 {} +
+                find "$folder" -type f -perm 0600 -exec chmod 644 {} +
+              fi
+            done
+            for name in index.html .htaccess robots.txt sitemap.xml favicon.ico legacy-admin.html; do
+              file="$root/$name"
+              if [ -f "$file" ] && [ "$(stat -c '%a' "$file")" = 600 ]; then
+                chmod 644 "$file"
+                echo "Changed public file permissions for $name from 600 to 644."
+              fi
+            done
+            echo "public_html permissions after: $(stat -c '%a' "$root")"
+            echo "index.html permissions after: $(stat -c '%a' "$root/index.html")"
+            # A working AI subdomain is separate; do not touch or restart it.
+            if command -v curl >/dev/null 2>&1; then
+              http_code=$(curl -sS -L --max-time 20 -o /dev/null -w '%{http_code}' https://arlotech.com.ng/ || true)
+              echo "Live homepage HTTPS response: ${http_code:-unavailable}"
+              if [ "$http_code" != 200 ]; then
+                echo "Website remains unavailable; investigate Apache errors without a new deployment."
+                exit 1
+              fi
+            fi
