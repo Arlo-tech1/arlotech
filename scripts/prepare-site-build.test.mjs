@@ -77,10 +77,10 @@ test('packaging refuses server-owned paths already copied into the output', asyn
 test('all public route documents are production-indexable and use the modern entry point', async () => {
   const sitemap = await readFile(join(repository, 'sitemap.xml'), 'utf8');
   const urls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1]);
-  assert.equal(urls.length, 17);
+  assert.equal(urls.length, 18);
   assert.equal(new Set(urls).size, urls.length);
   assert.ok(!urls.some(url => /\/(?:admin|reviews|api|seo-pages)(?:\/|$)/.test(new URL(url).pathname)));
-  const required = ['/', '/work', '/services', '/about', '/process', '/contact', '/blog', '/infrastructure', '/privacy', '/terms', '/blog/website-project-brief-checklist'];
+  const required = ['/', '/work', '/services', '/about', '/client-reviews', '/process', '/contact', '/blog', '/infrastructure', '/privacy', '/terms', '/blog/website-project-brief-checklist'];
   for (const path of required) assert.ok(urls.includes(`https://arlotech.com.ng${path}`));
 
   for (const url of urls) {

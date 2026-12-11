@@ -54,7 +54,7 @@ ErrorDocument 404 /seo-pages/not-found.html
   RewriteCond %{THE_REQUEST} \s/+seo-pages/([A-Za-z0-9/-]+)\.html(?:[?\s]) [NC]
   RewriteRule ^seo-pages/(?!not-found\.html$) /%1 [R=301,L,NE]
   RewriteRule ^legacy-admin\.html$ /admin [R=301,L]
-  RewriteRule ^((?:about|services|work|process|infrastructure|blog|contact|reviews|admin|privacy|terms)(?:/[^/.]+)?)/$ /$1 [R=301,L,NE]
+  RewriteRule ^((?:about|services|work|process|infrastructure|blog|contact|reviews|client-reviews|admin|privacy|terms)(?:/[^/.]+)?)/$ /$1 [R=301,L,NE]
 
   # Serve route-specific metadata so search engines see the correct canonical before JavaScript runs
   RewriteRule ^about/?$ /seo-pages/about.html [L]
@@ -72,6 +72,7 @@ ErrorDocument 404 /seo-pages/not-found.html
   RewriteRule ^blog/website-project-brief-checklist/?$ /seo-pages/blog/website-project-brief-checklist.html [L]
   RewriteRule ^contact/?$ /seo-pages/contact.html [L]
   RewriteRule ^reviews/?$ /seo-pages/reviews.html [L]
+  RewriteRule ^client-reviews/?$ /seo-pages/client-reviews.html [L]
   RewriteRule ^admin/?$ /seo-pages/admin.html [L]
   RewriteRule ^privacy/?$ /seo-pages/privacy.html [L]
   RewriteRule ^terms/?$ /seo-pages/terms.html [L]

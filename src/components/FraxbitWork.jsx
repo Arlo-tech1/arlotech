@@ -76,7 +76,7 @@ export function FullSelectedWork({ onProjectSelect }) {
               <span className="fbw-tab-indicator" aria-hidden="true" />
             </button>)}
           </div>
-          <a className="fbw-index-all" href="/work">View more projects <span aria-hidden="true">↗</span></a>
+          <a className="fbw-index-all" href="/work">View more projects <ArrowUpRight size={20} aria-hidden="true" /></a>
         </div>
         <div className="fbw-project-panel" id="fbw-project-panel" role="tabpanel" aria-labelledby={`fbw-project-tab-${activeIndex}`} tabIndex={0}>
           <div className="fbw-screen-heading">

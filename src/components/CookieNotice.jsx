@@ -1,4 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { ArrowUpRight } from 'lucide-react';
 import './CookieNotice.css';
 
 const PREFERENCE_KEY = 'arlotech:cookie-preference';
@@ -127,7 +128,7 @@ export function CookieNotice({ path = typeof window === 'undefined' ? '/' : wind
       </div>}
       <div className="arl-cookie__actions">
         <button className="arl-cookie__save" type="button" onClick={savePreference}>{settings ? 'Save preferences' : 'Continue with essentials'}<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 12 4 4L18 8" /></svg></button>
-        <a className="arl-cookie__privacy" href="/privacy">Privacy policy <span aria-hidden="true">↗</span></a>
+        <a className="arl-cookie__privacy" href="/privacy">Privacy policy <ArrowUpRight size={14} aria-hidden="true" /></a>
       </div>
     </section>}
   </>;

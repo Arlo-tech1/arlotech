@@ -20,6 +20,7 @@ Apache 2.4 with `mod_rewrite`, `mod_headers`, `mod_expires`, and `.htaccess` ove
 | --- | --- |
 | Home, work, services, Meet Arlo, process, contact, journal, infrastructure, privacy, terms | Indexable; self-canonical URLs and sitemap entries |
 | Published journal article | Indexable; canonical article URL and article schema |
+| `/client-reviews` | Indexable public page containing all approved client reviews; home/about show at most three cards and link here |
 | `/admin` | `noindex,nofollow` HTML and `X-Robots-Tag` header |
 | `/legacy-admin.html` | Permanent redirect to `/admin` |
 | `/reviews` submission form | `noindex,follow`; omitted from sitemap; still usable by clients |
@@ -51,7 +52,7 @@ This machine has no PHP or Apache runtime. Node tests and the build can run loca
 ## Google Search Console
 
 1. Use the verified domain property for `arlotech.com.ng`, or verify ownership using Google's supplied DNS TXT record/HTML file. Keep verification material outside this public source repository; existing `.well-known` data is preserved.
-2. After deployment and live verification, submit `https://arlotech.com.ng/sitemap.xml` in **Sitemaps**. It contains 17 public canonical URLs, excluding the administrator and review form.
+2. After deployment and live verification, submit `https://arlotech.com.ng/sitemap.xml` in **Sitemaps**. It contains 18 public canonical URLs, excluding the administrator and review form.
 3. Inspect the homepage and important service/work/about URLs using **URL Inspection → Test live URL**. Confirm indexing is allowed and canonical URLs match; then request indexing. Inspect the new article only after it is published in the live CMS.
 4. Inspect `/admin` and `/reviews` to confirm Google sees `noindex`. Re-crawling is needed for an already indexed page to be removed. If an unwanted URL is already in search and urgent removal is needed, use Search Console's temporary Removals tool alongside these permanent controls.
 5. Review Page indexing, HTTPS, and sitemap processing reports after Google revisits the site. Sitemap submission and valid favicons do not guarantee indexing or immediate favicon changes.
@@ -59,3 +60,11 @@ This machine has no PHP or Apache runtime. Node tests and the build can run loca
 No Search Console verification token or connected Search Console session was available during preparation, so no sitemap was submitted and no indexing/removal request was sent.
 
 References: [Google noindex rules](https://developers.google.com/search/docs/crawling-indexing/block-indexing), [favicon guidelines](https://developers.google.com/search/docs/appearance/favicon-in-search), [sitemap submission](https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap).
+
+## Founder name and review discovery
+
+`/about` identifies Christopher Segun, known as Arlo, in its visible heading, title, description and portrait. `src/data/identity.js` links his Person entity, personal LinkedIn profile and Arlotech founder relationship. The about page adds ProfilePage markup; public routes share stable entity IDs, and SPA navigation updates the graph. Regenerate direct-entry identity metadata with `node scripts/generate-identity-metadata.mjs` after changing this shared data. Article authors identify Christopher as a Person when appropriate.
+
+After deployment, inspect `/about` in Google Search Console and request indexing. The same name and website link should be kept consistent on the owner's public profiles. These changes help Google understand the site; ranking for a name, AI Overviews and the appearance of search results remain Google's decision.
+
+The public reviews page uses the existing approved-review API and has loading, retry and empty states. Review submission remains at `/reviews` with `noindex`. No sample reviews or self-serving aggregate-rating markup are added.

@@ -1,3 +1,4 @@
+import { ArrowUpRight } from 'lucide-react';
 import './InformationPages.css';
 
 // Existing published policies, preserved during the visual refresh.
@@ -38,7 +39,7 @@ export function LegalPage({ type }) {
         {block.body && <p>{block.body}</p>}
         {block.list && <ul>{block.list.map(item => <li key={item}>{item}</li>)}</ul>}
       </section>)}
-      <a href="/contact" className="text-link">Questions? Get in touch ↗</a>
+      <a href="/contact" className="text-link">Questions? Get in touch <ArrowUpRight size={18} aria-hidden="true" /></a>
     </article>
   </>;
 }
@@ -63,6 +64,6 @@ export function InfrastructurePage() {
         <h2>{title}</h2><p>{body}</p>
       </section>)}
     </div>
-    <section className="page-next container"><div><h2>Need a fresh start?</h2><p>Tell us what is happening with your website.</p></div><a className="button" href="/contact">Talk through your project ↗</a></section>
+    <section className="page-next container"><div><h2>Need a fresh start?</h2><p>Tell us what is happening with your website.</p></div><a className="button" href="/contact">Talk through your project <ArrowUpRight size={18} aria-hidden="true" /></a></section>
   </>;
 }

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Star } from 'lucide-react';
+import { ArrowUpRight, Star } from 'lucide-react';
 import { safeImageUrl } from '../services/posts.js';
 import './Reviews.css';
 
@@ -25,13 +25,17 @@ function ReviewCard({ review }) {
 }
 
 /** Only actual, approved CMS reviews are displayed; no sample content is used. */
-export function ApprovedReviews() {
+export function ApprovedReviews({ asPage = false } = {}) {
   const [reviews, setReviews] = useState([]);
-  const [showAll, setShowAll] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+  const [revision, setRevision] = useState(0);
   useEffect(() => {
     let active = true;
     let currentController;
     const load = async () => {
+      setLoading(true);
+      setError(false);
       currentController?.abort();
       const controller = new AbortController();
       currentController = controller;
@@ -51,9 +55,10 @@ export function ApprovedReviews() {
           .sort((a, b) => (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0));
         if (active && currentController === controller) setReviews(approved);
       } catch {
-        if (active && currentController === controller) setReviews([]);
+        if (active && currentController === controller) { setReviews([]); setError(true); }
       } finally {
         clearTimeout(timer);
+        if (active && currentController === controller) setLoading(false);
       }
     };
     load();
@@ -63,13 +68,18 @@ export function ApprovedReviews() {
       currentController?.abort();
       window.removeEventListener('arlotech:reviews-updated', load);
     };
-  }, []);
+  }, [revision]);
 
-  if (!reviews.length) return null;
-  const visible = showAll ? reviews : reviews.slice(0, 3);
-  return <section className="approved-reviews container" aria-labelledby="approved-reviews-title">
-    <header><div><p className="section-kicker">From the people behind the projects</p><h2 id="approved-reviews-title">Good work.<br /><em>In their words.</em></h2></div><p>A few words from clients who have built with Arlotech.</p></header>
+  if (!asPage && !reviews.length) return null;
+  const visible = asPage ? reviews : reviews.slice(0, 3);
+  const Heading = asPage ? 'h1' : 'h2';
+  return <section className={`approved-reviews container${asPage ? ' approved-reviews-page' : ''}`} aria-labelledby="approved-reviews-title">
+    <header><div><p className="section-kicker">From the people behind the projects</p><Heading id="approved-reviews-title">Good work.<br /><em>In their words.</em></Heading></div><p>{asPage ? 'Read the approved reviews shared by clients who have built with Arlotech.' : 'A few words from clients who have built with Arlotech.'}</p></header>
+    {asPage && loading && <p role="status">Loading client reviews…</p>}
+    {asPage && !loading && error && <div className="approved-reviews-notice" role="status"><p>Reviews are temporarily unavailable. Please try again.</p><button className="button" type="button" onClick={() => setRevision(value => value + 1)}>Try again</button></div>}
+    {asPage && !loading && !error && !reviews.length && <p>Client reviews will appear here after they have been approved.</p>}
     <div className="approved-reviews-grid" id="approved-reviews-list">{visible.map((review, index) => <ReviewCard key={review.id || `${review.name}-${index}`} review={review} />)}</div>
-    {reviews.length > 3 && <button className="approved-reviews-more" type="button" aria-expanded={showAll} aria-controls="approved-reviews-list" onClick={() => setShowAll(value => !value)}>{showAll ? 'Show fewer reviews' : `Read all ${reviews.length} reviews`}</button>}
+    {!asPage && <a className="approved-reviews-more" href="/client-reviews">View more reviews <ArrowUpRight size={18} aria-hidden="true" /></a>}
+    {asPage && <a className="approved-reviews-more" href="/reviews">Leave a review <ArrowUpRight size={18} aria-hidden="true" /></a>}
   </section>;
 }

@@ -112,7 +112,7 @@ export function AboutSection({ expanded = false, asPage = false }) {
   return (
     <section className="studio-v2 studio-about" id="about" aria-labelledby="studio-about-title">
       <div className="container">
-        <div className="studio-about-heading" data-reveal><p className="section-kicker">Meet the founder</p><Heading className="section-title" id="studio-about-title">Built with purpose.<br /><em>Made for people.</em></Heading></div>
+        <div className="studio-about-heading" data-reveal><p className="section-kicker">Meet the founder</p><Heading className="section-title" id="studio-about-title">{asPage ? <>Christopher Segun.<br /><em>Known as Arlo.</em></> : <>Built with purpose.<br /><em>Made for people.</em></>}</Heading></div>
         <div className="studio-about-composition">
           <figure className="studio-founder-stage studio-founder-stage--portrait" data-reveal>
             <div className="studio-founder-photo"><img src="/portraits/arlo-christopher-20261211.jpg" alt="Christopher Segun, founder of Arlotech" width="1086" height="1448" loading="lazy" decoding="async" /></div>

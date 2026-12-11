@@ -40,7 +40,7 @@
 .fbw-project-tab.is-selected .fbw-tab-category{color:#bbc3c6}
 .fbw-project-tab.is-selected .fbw-tab-indicator{background:#7fc1d6;opacity:1;transform:scale(1)}
 .fbw-project-tab:focus-visible{outline-offset:3px;z-index:1}
-.fbw-index-all{display:inline-flex;flex-direction:column;gap:6px;margin-top:30px;font-size:16px;line-height:1.5;transition:color .2s}
+.fbw-index-all{display:inline-flex;flex-direction:row;align-items:center;gap:12px;margin-top:30px;font-size:16px;line-height:1.5;transition:color .2s}
 .fbw-index-all>span{font-size:14px;color:var(--muted)}
 .fbw-index-all:hover{color:var(--ocean);text-decoration:underline;text-underline-offset:5px}
 .fbw-project-panel{min-width:0;border:1px solid #1213141f;border-radius:20px;background:var(--dreamy);overflow:hidden;box-shadow:0 20px 50px #172b3409}
@@ -105,3 +105,5 @@
 }
 @media(max-width:370px){.fbw-tab-name{font-size:18px}.fbw-project-tab{padding-inline:11px 20px;min-height:87px}.fbw-project-tab.is-selected{padding-left:11px}.fbw-screen-heading{padding-inline:12px}.fbw-project-description h3{font-size:29px}}
 @media(prefers-reduced-motion:reduce){.fbw-project-tab,.fbw-tab-category,.fbw-tab-indicator,.fbw-project-screen>img,.fbw-screen-action,.fbw-service-name,.fbw-service-arrow,.fbw-pill,.fbw-pill>span{transition:none}.fbw-project-screen{animation:none}.fbw-project-screen:hover>img{transform:none}.fbw-wall-column{animation:none;will-change:auto}.fbw-wall-group[aria-hidden=true]{display:none}}
+
+.fbw-index-all>svg{flex:none;width:20px;height:20px}

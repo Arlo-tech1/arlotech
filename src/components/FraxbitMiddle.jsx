@@ -88,7 +88,7 @@ export function WhyArlotech() {
   return (
     <section ref={section} className="why-arlotech" aria-labelledby="why-arlotech-title">
       <div className="why-content">
-        <header className="why-heading"><p className="fbm-kicker">Why Arlotech</p><h2 id="why-arlotech-title">A better first impression.<br />A clearer way forward<span>.</span></h2><p className="why-introduction">Good design earns attention. A thoughtful experience gives people a reason to stay, explore and take the next step.</p><a className="why-start" href="#get-started">Start a conversation <span><Arrow /></span></a></header>
+        <header className="why-heading"><p className="fbm-kicker">Why Arlotech</p><h2 id="why-arlotech-title">A better first impression.<br />A clearer way forward<span>.</span></h2><p className="why-introduction">Founded by <a href="/about">Christopher Segun, known as Arlo</a>, Arlotech brings design and development together. A thoughtful experience gives people a reason to stay, explore and take the next step.</p><a className="why-start" href="#get-started">Start a conversation <span><Arrow /></span></a></header>
         <ul className="why-reasons">{reasons.map((reason, index) => <li key={reason.title} style={{ '--why-reason-index': index }}><span className="why-reason-mark" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none"><path d="m4 10 4 4 8-9" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg></span><h3>{reason.title}</h3><p>{reason.copy}</p></li>)}</ul>
       </div>
     </section>

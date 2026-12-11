@@ -18,6 +18,7 @@ import { ApprovedReviews } from './components/Reviews';
 import { ReviewPage } from './components/ReviewForm';
 import { CookieNotice } from './components/CookieNotice';
 import SmoothScroll from './components/SmoothScroll';
+import { articleAuthor, founderDescription, identityGraph } from './data/identity.js';
 import './editorial.css';
 
 const AdminPage = lazy(() => import('./components/Admin').then(module => ({ default: module.AdminPage })));
@@ -26,7 +27,8 @@ const pageMetadata = {
   '/': ['Web design & digital experiences', 'Websites, stores and digital products for ambitious brands. Explore Arlotech’s work and start your next project.'],
   '/work': ['Selected work', 'Explore websites and digital products designed and built by Arlotech, including H.O.F Studio, Recalro and SNUPIBG.'],
   '/services': ['Services', 'Web design, development, e-commerce and SEO support. Thoughtful digital services from first idea to launch.'],
-  '/about': ['Meet Arlo', 'Meet Christopher Segun, founder of Arlotech, and learn how his design and engineering background shapes the studio.'],
+  '/about': ['Christopher Segun, known as Arlo', founderDescription],
+  '/client-reviews': ['Client reviews', 'Read approved client reviews of Arlotech’s web design, development and digital product work.'],
   '/contact': ['Start a project', 'Tell Arlotech about your website, store or digital product. Start a conversation about your next project.'],
   '/process': ['The process', 'A clear path from the first conversation to design, development and launch. Discover the Arlotech process.'],
   '/blog': ['The journal', 'Practical thoughts on design, development and building a useful presence online. Read the Arlotech journal.'],
@@ -57,18 +59,25 @@ function applyPageMetadata(path, details = {}) {
   setMeta('property', 'og:type', details.article ? 'article' : 'website');
   setMeta('name', 'twitter:title', title);
   setMeta('name', 'twitter:description', description);
-  const image = details.article?.cover ? new URL(details.article.cover, siteOrigin).href : `${siteOrigin}/logos/og-image.png`;
+  const image = details.article?.cover ? new URL(details.article.cover, siteOrigin).href : path === '/about' ? `${siteOrigin}/portraits/arlo-christopher-20261211.jpg` : `${siteOrigin}/logos/og-image.png`;
   setMeta('property', 'og:image', image);
   setMeta('name', 'twitter:image', image);
   let canonical = document.head.querySelector('link[rel="canonical"]');
   if (!canonical) { canonical = document.createElement('link'); canonical.rel = 'canonical'; document.head.append(canonical); }
   canonical.href = canonicalUrl;
+  document.getElementById('identity-schema')?.remove();
+  if ((known || details.article) && !['/admin', '/reviews'].includes(path) && !details.notFound && !details.unavailable) {
+    const identity = document.createElement('script');
+    identity.id = 'identity-schema'; identity.type = 'application/ld+json';
+    identity.textContent = JSON.stringify(identityGraph(path));
+    document.head.append(identity);
+  }
   document.getElementById('article-schema')?.remove();
   if (details.article) {
     const post = details.article;
     const schema = document.createElement('script');
     schema.id = 'article-schema'; schema.type = 'application/ld+json';
-    schema.textContent = JSON.stringify({ '@context': 'https://schema.org', '@type': 'BlogPosting', headline: post.title, description, url: canonicalUrl, mainEntityOfPage: canonicalUrl, author: { '@type': 'Organization', name: post.author || 'Arlotech' }, publisher: { '@type': 'Organization', name: 'Arlotech', url: siteOrigin }, ...(post.cover ? { image } : {}) });
+    schema.textContent = JSON.stringify({ '@context': 'https://schema.org', '@type': 'BlogPosting', headline: post.title, description, url: canonicalUrl, mainEntityOfPage: canonicalUrl, author: articleAuthor(post.author), publisher: { '@type': 'Organization', name: 'Arlotech', url: siteOrigin }, ...(post.cover ? { image } : {}) });
     document.head.append(schema);
   }
 }
@@ -172,6 +181,7 @@ function App() {
   else if(path==='/terms')page=<LegalPage type="terms"/>;
   else if(path==='/infrastructure')page=<InfrastructurePage/>;
   else if(path==='/reviews')page=<ReviewPage/>;
+  else if(path==='/client-reviews')page=<ApprovedReviews asPage/>;
   else page=<section className="page-intro container not-found"><p className="section-kicker">Page not found</p><h1>A different<br /><em>way back.</em></h1><p>Let’s get you back to the work.</p><a className="button" href="/work">Explore projects</a></section>;
   return <MotionConfig reducedMotion="user"><a href="#main" className="skip-link">Skip to content</a><Header path={path}/><main id="main" key={path} className={path==='/'?'home-page fraxbit-home':'inner-page'} tabIndex={-1}>{page}</main><ArlotechFooter/><ProjectDialog project={project} onClose={()=>setProject(null)}/><CookieNotice path={path}/><SmoothScroll path={path}/></MotionConfig>;
 }
