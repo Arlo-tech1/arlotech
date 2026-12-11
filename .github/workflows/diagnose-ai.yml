@@ -26,9 +26,15 @@ jobs:
             find "$HOME" -maxdepth 5 -type f -name startup.cjs -not -path '*/node_modules/*' -print
             node_bin="$(command -v node || true)"
             if [ -z "$node_bin" ]; then
-              printf 'Node is unavailable in the SSH shell.\n'
+              for candidate in "$HOME"/nodevenv/*/*/*/bin/node "$HOME"/nodevenv/*/*/bin/node "$HOME"/.nvm/versions/node/*/bin/node /opt/alt/alt-nodejs*/root/usr/bin/node /opt/cpanel/ea-nodejs*/bin/node; do
+                if [ -x "$candidate" ]; then node_bin="$candidate"; break; fi
+              done
+            fi
+            if [ -z "$node_bin" ]; then
+              printf 'Node runtime was not found.\n'
               exit 0
             fi
+            printf 'Node runtime: %s\n' "$node_bin"
             "$node_bin" <<'NODE'
             const fs = require('node:fs');
 
