@@ -45,6 +45,12 @@ jobs:
       - name: Check PHP syntax
         run: php -l api/posts.php
 
+      - name: Validate remote deployment shell syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          sed -n '/^          script: |$/,$p' .github/workflows/deploy.yml | tail -n +2 | sed 's/^            //' | bash -n
+
       - name: Verify deployment bundle excludes server data
         shell: bash
         run: |
