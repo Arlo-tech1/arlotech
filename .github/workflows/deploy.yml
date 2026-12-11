@@ -1,5 +1,9 @@
 name: Deploy Arlotech site to cPanel
 
+concurrency:
+  group: arlotech-cpanel-deploy
+  cancel-in-progress: false
+
 on:
   push:
     branches: [main]
@@ -122,7 +126,7 @@ jobs:
           script: |
             set -eu
             repo_dir="$HOME/arlotech-site-build"
-            archive="$HOME/arlotech-site-deploy.tar.gz"
+            archive="$HOME/arlotech-site-deploy.tar"
             site_root="$HOME/public_html"
             test -d "$site_root"
             if [ ! -d "$repo_dir/.git" ]; then
@@ -131,17 +135,18 @@ jobs:
               git -C "$repo_dir" fetch --depth=1 origin cpanel-release
               git -C "$repo_dir" reset --hard FETCH_HEAD
             fi
-            tar -czf "$archive" --exclude='./.git' -C "$repo_dir" .
-            if tar -tzf "$archive" | grep -Eq '(^|/)api/(config([.]example)?[.]php|posts[.]json|reviews-store[.]php)$|(^|/)(uploads|[.]well-known|ai-administrator)(/|$)'; then
+            tar -cf "$archive" --exclude='./.git' -C "$repo_dir" .
+            if tar -tf "$archive" | grep -Eq '(^|/)api/(config([.]example)?[.]php|posts[.]json|reviews-store[.]php)$|(^|/)(uploads|[.]well-known|ai-administrator)(/|$)'; then
               echo "Deployment archive contains server-owned data."
               exit 1
             fi
-            if tar -tzf "$archive" | grep -Eq '(^|/)\.\.(/|$)|^/'; then
+            if tar -tf "$archive" | grep -Eq '(^|/)\.\.(/|$)|^/'; then
               echo "Deployment archive contains an unsafe path."
               exit 1
             fi
-            tar --no-same-owner -xzf "$archive" -C "$site_root"
+            tar --no-same-owner -xf "$archive" -C "$site_root"
             rm -f "$archive"
+            rm -f "$HOME/arlotech-site-deploy.tar.gz"
             for stale in \
               logos/christopher.jpg \
               logos/grandtech.jpg \

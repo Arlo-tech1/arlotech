@@ -11,7 +11,7 @@ npm ci --prefix ai-administrator
 Copy-Item ai-administrator/.env.example ai-administrator/.env
 ```
 
-Set a private `ADMIN_PASSWORD` of at least 12 characters in `ai-administrator/.env`. Set `GEMINI_API_KEY` and `GEMINI_MODEL` there to enable chat. Keep the key on the server. Then run `npm run dev` from the repository root and open `http://127.0.0.1:3000`.
+Set a private `ADMIN_PASSWORD` of at least 12 characters in `ai-administrator/.env`. Set `GEMINI_API_KEY` and `GEMINI_MODEL` there to enable chat. Keep the key on the server. The example uses `gemini-3.5-flash-lite`, which was verified with the Arlotech project's key on December 11, 2026; model access can vary by project. Then run `npm run dev` from the repository root and open `http://127.0.0.1:3000`.
 
 The dashboard loads without Gemini credentials so the administrator can review articles and saved proposals. Chat responds with a configuration message until both Gemini settings are present. Run `npm test` to check authentication, proposal approval, rollback, and blog data handling.
 
