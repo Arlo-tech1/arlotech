@@ -63,6 +63,64 @@ jobs:
             done
             echo "public_html permissions after: $(stat -c '%a' "$root")"
             echo "index.html permissions after: $(stat -c '%a' "$root/index.html")"
+            # Diagnose the public CMS API before changes; never print responses or secrets.
+            api="$root/api"
+            test -d "$api"
+            test -f "$api/posts.php"
+            test -f "$api/auth.php"
+            test -f "$api/reviews.php"
+            test -f "$api/.htaccess"
+            if [ ! -f "$api/config.php" ]; then
+              echo "CMS configuration file is missing; refusing to replace it."
+              exit 1
+            fi
+            echo "API folder permissions before: $(stat -c '%a' "$api")"
+            for name in .htaccess posts.php auth.php reviews.php upload.php; do
+              file="$api/$name"
+              if [ -f "$file" ]; then
+                echo "API public file $name permissions before: $(stat -c '%a' "$file")"
+              fi
+            done
+            if command -v curl >/dev/null 2>&1; then
+              before_posts=$(curl -sS --max-time 15 -o /dev/null -w '%{http_code}' https://arlotech.com.ng/api/posts.php || true)
+              before_reviews=$(curl -sS --max-time 15 -o /dev/null -w '%{http_code}' https://arlotech.com.ng/api/reviews.php || true)
+              before_auth=$(curl -sS --max-time 15 -o /dev/null -w '%{http_code}' https://arlotech.com.ng/api/auth.php || true)
+              echo "API response codes before repair: posts=${before_posts:-unknown} reviews=${before_reviews:-unknown} auth=${before_auth:-unknown}"
+            fi
+            # Only make the public HTTP entry points readable. Keep private config,
+            # posts.json, reviews-store.php, lock files and upload data unchanged.
+            api_mode=$(stat -c '%a' "$api")
+            case "$api_mode" in
+              700)
+                chmod 755 "$api"
+                echo "Repaired API directory permissions: 700 -> 755"
+                ;;
+              750|755)
+                echo "API directory permissions already acceptable."
+                ;;
+              *)
+                echo "Unexpected API directory mode; refusing to guess."
+                exit 1
+                ;;
+            esac
+            for name in .htaccess posts.php auth.php reviews.php upload.php; do
+              file="$api/$name"
+              if [ -f "$file" ] && [ "$(stat -c '%a' "$file")" = 600 ]; then
+                chmod 644 "$file"
+                echo "Repaired public API file permissions: $name 600 -> 644"
+              fi
+            done
+            echo "API folder permissions after: $(stat -c '%a' "$api")"
+            if command -v curl >/dev/null 2>&1; then
+              posts_code=$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' https://arlotech.com.ng/api/posts.php || true)
+              reviews_code=$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' https://arlotech.com.ng/api/reviews.php || true)
+              auth_code=$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' https://arlotech.com.ng/api/auth.php || true)
+              echo "API response codes after repair: posts=${posts_code:-unknown} reviews=${reviews_code:-unknown} auth=${auth_code:-unknown}"
+              if [ "$posts_code" != 200 ] || [ "$reviews_code" != 200 ] || [ "$auth_code" != 405 ]; then
+                echo "CMS API is not fully healthy. No private data changed."
+                exit 1
+              fi
+            fi
             # A working AI subdomain is separate; do not touch or restart it.
             if command -v curl >/dev/null 2>&1; then
               http_code=$(curl -sS -L --max-time 20 -o /dev/null -w '%{http_code}' https://arlotech.com.ng/ || true)
