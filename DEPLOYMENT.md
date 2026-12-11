@@ -45,6 +45,8 @@ To regenerate on Windows after replacing the logo asset: `powershell.exe -NoProf
 
 ## Checks after upload
 
+Social previews use the versioned `public/logos/arlotech-social-20261211.png` card (1200 × 630), matching the current ocean-blue site and supplied black logo. Editable artwork lives in `scripts/social-preview.html`; its PNG is rendered with Chrome. `src/data/social.js` is the shared metadata configuration. Run `node scripts/update-social-metadata.mjs` after changing it to update direct-entry HTML. Founder metadata regeneration also runs that update. Keep the versioned URL when the artwork is unchanged; use a new filename for future revisions because social platforms cache images by URL. LinkedIn Post Inspector and Meta Sharing Debugger can refresh page-level caches for newly shared links. Existing posts may retain old previews.
+
 Run `npm run deploy:verify-live` from a network-enabled shell. It makes read-only requests to production and fails if favicon URLs return HTML, public pages are accidentally noindexed, private endpoints are exposed, excluded pages lack headers, direct metadata URLs fail to redirect, or missing pages return HTTP 200.
 
 This machine has no PHP or Apache runtime. Node tests and the build can run locally; PHP API contract tests are skipped locally and required in CI. Apache rewrite/header behavior needs the live verification after upload. If the homepage returns 500, check cPanel's Apache error log and allowed `.htaccess` directives; restore the private backup if necessary.

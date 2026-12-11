@@ -19,6 +19,7 @@ import { ReviewPage } from './components/ReviewForm';
 import { CookieNotice } from './components/CookieNotice';
 import SmoothScroll from './components/SmoothScroll';
 import { articleAuthor, founderDescription, identityGraph } from './data/identity.js';
+import { socialPreview } from './data/social.js';
 import './editorial.css';
 
 const AdminPage = lazy(() => import('./components/Admin').then(module => ({ default: module.AdminPage })));
@@ -59,9 +60,17 @@ function applyPageMetadata(path, details = {}) {
   setMeta('property', 'og:type', details.article ? 'article' : 'website');
   setMeta('name', 'twitter:title', title);
   setMeta('name', 'twitter:description', description);
-  const image = details.article?.cover ? new URL(details.article.cover, siteOrigin).href : path === '/about' ? `${siteOrigin}/portraits/arlo-christopher-20261211.jpg` : `${siteOrigin}/logos/og-image.png`;
+  const image = details.article?.cover ? new URL(details.article.cover, siteOrigin).href : path === '/about' ? `${siteOrigin}/portraits/arlo-christopher-20261211.jpg` : socialPreview.url;
+  const imageAlt = image === socialPreview.url ? socialPreview.alt : path === '/about' ? 'Christopher Segun, known as Arlo, founder of Arlotech' : details.article?.coverAlt || details.article?.title || title;
   setMeta('property', 'og:image', image);
+  setMeta('property', 'og:image:secure_url', image);
+  setMeta('property', 'og:image:alt', imageAlt);
   setMeta('name', 'twitter:image', image);
+  setMeta('name', 'twitter:image:alt', imageAlt);
+  for (const [key, value] of [['width', socialPreview.width], ['height', socialPreview.height], ['type', socialPreview.type]]) {
+    if (image === socialPreview.url) setMeta('property', `og:image:${key}`, value);
+    else document.head.querySelector(`meta[property="og:image:${key}"]`)?.remove();
+  }
   let canonical = document.head.querySelector('link[rel="canonical"]');
   if (!canonical) { canonical = document.createElement('link'); canonical.rel = 'canonical'; document.head.append(canonical); }
   canonical.href = canonicalUrl;

@@ -1,6 +1,7 @@
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
 import { identityGraph, articleAuthor, founderDescription } from '../src/data/identity.js';
+import { socialPreview } from '../src/data/social.js';
 
 async function documents(directory) {
   const entries = await readdir(directory, { withFileTypes: true });
@@ -13,7 +14,7 @@ const reviewsPage = (await readFile(join(root, 'seo-pages/about.html'), 'utf8'))
   .replace(/<title>[^<]*<\/title>/, '<title>Client reviews | Arlotech</title>')
   .replace(/(<meta (?:name|property)="(?:og:title|twitter:title)" content=")[^"]*("\s*\/>)/g, '$1Client reviews | Arlotech$2')
   .replace(/(<meta (?:name|property)="(?:description|og:description|twitter:description)" content=")[^"]*("\s*\/>)/g, '$1Read approved client reviews of Arlotech web design, development and digital product work.$2')
-  .replace(/(<meta (?:name|property)="(?:og:image|twitter:image)" content=")[^"]*("\s*\/>)/g, '$1https://arlotech.com.ng/logos/og-image.png$2')
+  .replace(/(<meta (?:name|property)="(?:og:image|twitter:image)" content=")[^"]*("\s*\/>)/g, `$1${socialPreview.url}$2`)
   .replace(/<noscript>[\s\S]*?<\/noscript>/, '<noscript><main style="max-width:760px;margin:48px auto;padding:24px;font-family:sans-serif;line-height:1.7"><h1>Client reviews</h1><p>Read approved reviews from clients who have built with Arlotech. Enable JavaScript to load the current reviews.</p><nav><a href="/">Home</a> · <a href="/work">Our work</a> · <a href="/reviews">Leave a review</a></nav></main></noscript>');
 await writeFile(join(root, 'seo-pages/client-reviews.html'), reviewsPage);
 for (const file of [join(root, 'index.html'), ...await documents(join(root, 'seo-pages'))]) {
@@ -46,3 +47,4 @@ for (const file of [join(root, 'index.html'), ...await documents(join(root, 'seo
   await writeFile(file, html);
 }
 console.log('Updated public founder identity and profile metadata.');
+await import('./update-social-metadata.mjs');
