@@ -144,7 +144,41 @@ jobs:
               echo "Deployment archive contains an unsafe path."
               exit 1
             fi
+            # Fail closed: preserve a private, verified snapshot of the live site
+            # (including live PHP content and uploads) before overwriting files.
+            backup_dir="$HOME/arlotech-private-backups"
+            umask 077
+            mkdir -p "$backup_dir"
+            chmod 700 "$backup_dir"
+            test -f "$site_root/index.html"
+            site_kb=$(du -sk "$site_root" | awk '{print $1}')
+            available_kb=$(df -Pk "$backup_dir" | awk 'NR==2 {print $4}')
+            test -n "$site_kb"
+            test -n "$available_kb"
+            # Reserve enough space for the entire archive plus 256 MiB headroom.
+            required_kb=$((site_kb + 262144))
+            if [ "$available_kb" -le "$required_kb" ]; then
+              echo "Deployment blocked: insufficient free space for verified site backup."
+              exit 1
+            fi
+            backup="$backup_dir/site-before-deploy-$(date -u +%Y%m%dT%H%M%SZ)-$.tar"
+            pending="$backup.partial"
+            trap 'rm -f "$pending"' EXIT
+            tar -cf "$pending" -C "$site_root" .
+            test -s "$pending"
+            tar -tf "$pending" > /dev/null
+            tar -tf "$pending" | grep -Eq '^\\./?index[.]html
+            # Keep existing public assets intact until their references and backups are audited.
+            # Do not delete legacy images as a side effect of a normal release.
+
+
+            mv "$pending" "$backup"
+            chmod 600 "$backup"
+            test -s "$backup"
+            echo "Verified private predeployment site snapshot created."
+            # Never remove or prune snapshots automatically.
             tar --no-same-owner -xf "$archive" -C "$site_root"
+            test -s "$site_root/index.html"
             rm -f "$archive"
             # Keep existing public assets intact until their references and backups are audited.
             # Do not delete legacy images as a side effect of a normal release.
