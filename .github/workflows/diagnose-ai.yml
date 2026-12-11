@@ -1,4 +1,4 @@
-name: Diagnose hosted AI Administrator
+name: Update hosted AI Gemini model
 
 on:
   push:
@@ -7,10 +7,10 @@ on:
       - .github/workflows/diagnose-ai.yml
 
 jobs:
-  diagnose:
+  update_model:
     runs-on: ubuntu-latest
     steps:
-      - name: Check AI application and Gemini availability
+      - name: Set working free-tier model and test chat
         uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2
         with:
           host: ${{ secrets.CPANEL_SSH_HOST }}
@@ -19,66 +19,122 @@ jobs:
           passphrase: ${{ secrets.CPANEL_SSH_PASSPHRASE }}
           port: 1023
           fingerprint: SHA256:ojV26tOiaJnDnKAc2aPRN9hkIG6UzeGvcs3vzBgUzrc
-          command_timeout: 2m
+          command_timeout: 3m
           script: |
             set -eu
-            printf 'AI startup files:\n'
-            find "$HOME" -maxdepth 5 -type f -name startup.cjs -not -path '*/node_modules/*' -print
-            node_bin="$(command -v node || true)"
-            if [ -z "$node_bin" ]; then
-              for candidate in "$HOME"/nodevenv/*/*/*/bin/node "$HOME"/nodevenv/*/*/bin/node "$HOME"/.nvm/versions/node/*/bin/node /opt/alt/alt-nodejs*/root/usr/bin/node /opt/cpanel/ea-nodejs*/bin/node; do
-                if [ -x "$candidate" ]; then node_bin="$candidate"; break; fi
-              done
+            selector_bin="$(command -v cloudlinux-selector || true)"
+            node_bin="$HOME/nodevenv/ai-source/ai-administrator/22/bin/node"
+            if [ -z "$selector_bin" ] || [ ! -x "$node_bin" ]; then
+              printf 'CloudLinux selector or application Node runtime is unavailable.\n'
+              exit 1
             fi
-            if [ -z "$node_bin" ]; then
-              printf 'Node runtime was not found.\n'
-              exit 0
-            fi
-            printf 'Node runtime: %s\n' "$node_bin"
+            export AI_SELECTOR_BIN="$selector_bin"
             "$node_bin" <<'NODE'
-            const fs = require('node:fs');
+            const { spawnSync } = require('node:child_process');
 
-            function readProcessEnvironment(pid) {
-              try {
-                return Object.fromEntries(fs.readFileSync(`/proc/${pid}/environ`, 'utf8')
-                  .split('\0').filter(Boolean).map(entry => {
-                    const separator = entry.indexOf('=');
-                    return [entry.slice(0, separator), entry.slice(separator + 1)];
-                  }));
-              } catch { return null; }
+            const appRoot = 'ai-source/ai-administrator';
+            const nextModel = 'gemini-3.5-flash-lite';
+            const user = process.env.USER || process.env.LOGNAME;
+            const selector = process.env.AI_SELECTOR_BIN;
+            const shared = ['--json', '--interpreter', 'nodejs', '--user', user];
+
+            function command(name, args) {
+              const result = spawnSync(selector, [name, ...args], {
+                encoding: 'utf8', maxBuffer: 2 * 1024 * 1024
+              });
+              if (result.error || result.status !== 0) throw new Error(`${name} failed`);
+              let data;
+              try { data = JSON.parse(result.stdout); } catch { throw new Error(`${name} returned invalid JSON`); }
+              if (data.result !== 'success') throw new Error(`${name} was rejected`);
+              return data;
+            }
+
+            function findApp(node) {
+              if (!node || typeof node !== 'object') return null;
+              if (node.applications) {
+                for (const [path, app] of Object.entries(node.applications)) {
+                  if (path === appRoot || path.endsWith('/' + appRoot)) return app;
+                }
+              }
+              for (const value of Object.values(node)) {
+                const found = findApp(value);
+                if (found) return found;
+              }
+              return null;
+            }
+
+            function readApp() {
+              return findApp(command('get', shared));
             }
 
             (async () => {
-              const processes = fs.readdirSync('/proc').filter(name => /^\d+$/.test(name));
-              let found = false;
-              for (const pid of processes) {
-                const env = readProcessEnvironment(pid);
-                if (!env || !env.POSTS_FILE || !env.AI_DATA_DIR || !env.PUBLIC_BASE_URL?.includes('assistant.arlotech.com.ng')) continue;
-                found = true;
-                const model = env.GEMINI_MODEL;
-                const safeModel = typeof model === 'string' && /^[a-zA-Z0-9_.-]+$/.test(model) ? model : '(missing or invalid)';
-                console.log(`AI process found; model=${safeModel}; key_present=${Boolean(env.GEMINI_API_KEY)}`);
-                if (!env.GEMINI_API_KEY || safeModel === '(missing or invalid)') continue;
-                for (const candidateModel of ['gemini-3.8-flash', 'gemini-3.5-flash-lite']) {
-                  try {
-                    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${candidateModel}:generateContent`, {
-                      method: 'POST',
-                      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
-                      body: JSON.stringify({
-                        contents: [{ role: 'user', parts: [{ text: 'Reply OK.' }] }],
-                        tools: [{ functionDeclarations: [{ name: 'list_posts', description: 'List published articles' }] }],
-                        generationConfig: { maxOutputTokens: 256 }
-                      }),
-                      signal: AbortSignal.timeout(45_000)
-                    });
-                    const body = await response.json().catch(() => ({}));
-                    console.log(`Gemini probe model=${candidateModel}; HTTP=${response.status}; API_status=${body.error?.status || 'none'}; finish_reason=${body.candidates?.[0]?.finishReason || 'none'}`);
-                  } catch (error) {
-                    console.log(`Gemini probe model=${candidateModel}; transport=${error?.name === 'TimeoutError' ? 'timeout' : 'failed'}`);
-                  }
-                }
-                break;
+              if (!user) throw new Error('SSH username unavailable');
+              const app = readApp();
+              const previous = app?.env_vars;
+              if (!previous || previous.GEMINI_MODEL !== 'gemini-2.5-flash' ||
+                  !previous.GEMINI_API_KEY || !previous.ADMIN_PASSWORD ||
+                  !previous.POSTS_FILE || !previous.AI_DATA_DIR) {
+                throw new Error('Application settings did not match the diagnosed state');
               }
-              if (!found) console.log('AI process environment was unavailable to this SSH session.');
-            })().catch(() => { console.log('Gemini probe could not run.'); process.exitCode = 1; });
+              const updated = { ...previous, GEMINI_MODEL: nextModel };
+              let changeAttempted = false;
+              try {
+                changeAttempted = true;
+                command('set', [...shared, '--app-root', appRoot, '--env-vars', JSON.stringify(updated)]);
+                const current = readApp()?.env_vars;
+                if (!current || Object.keys(current).length !== Object.keys(updated).length ||
+                    Object.entries(updated).some(([key, value]) => current[key] !== value)) {
+                  throw new Error('Environment verification failed');
+                }
+              } catch (error) {
+                if (changeAttempted) {
+                  try { command('set', [...shared, '--app-root', appRoot, '--env-vars', JSON.stringify(previous)]); }
+                  catch { console.log('Automatic model rollback failed; check cPanel environment settings.'); }
+                }
+                throw error;
+              }
+              console.log(`AI model setting updated to ${nextModel}; other settings verified unchanged.`);
+              command('restart', [...shared, '--app-root', appRoot]);
+              console.log('AI application restarted.');
+
+              const origin = 'https://assistant.arlotech.com.ng';
+              let login;
+              for (let attempt = 0; attempt < 5; attempt++) {
+                await new Promise(resolve => setTimeout(resolve, 2_000));
+                try {
+                  login = await fetch(origin + '/api/login', {
+                    method: 'POST',
+                    headers: { Origin: origin, 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ password: previous.ADMIN_PASSWORD }),
+                    signal: AbortSignal.timeout(10_000)
+                  });
+                  if (login.status === 200) break;
+                } catch { /* Passenger may still be restarting. */ }
+              }
+              if (!login || login.status !== 200) {
+                console.log(`AI sign-in test status=${login?.status || 'unavailable'}`);
+                process.exitCode = 1;
+                return;
+              }
+              const session = await login.json();
+              const cookie = login.headers.get('set-cookie')?.split(';')[0];
+              console.log(`AI sign-in OK; provider_configured=${session.providerConfigured === true}`);
+              const chat = await fetch(origin + '/api/chat', {
+                method: 'POST',
+                headers: {
+                  Origin: origin,
+                  Cookie: cookie,
+                  'X-CSRF-Token': session.csrfToken,
+                  'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ message: 'Reply with OK only. Do not create an article.' }),
+                signal: AbortSignal.timeout(25_000)
+              });
+              const reply = await chat.json().catch(() => ({}));
+              console.log(`AI chat test HTTP=${chat.status}; response_present=${typeof reply.message === 'string' && reply.message.length > 0}; proposal_created=${Boolean(reply.proposal)}`);
+              if (chat.status !== 200 || !reply.message || reply.proposal) process.exitCode = 1;
+            })().catch(error => {
+              console.log(`AI model update or verification failed: ${error.message}`);
+              process.exitCode = 1;
+            });
             NODE
