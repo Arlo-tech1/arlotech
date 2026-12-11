@@ -59,22 +59,23 @@ jobs:
                 const safeModel = typeof model === 'string' && /^[a-zA-Z0-9_.-]+$/.test(model) ? model : '(missing or invalid)';
                 console.log(`AI process found; model=${safeModel}; key_present=${Boolean(env.GEMINI_API_KEY)}`);
                 if (!env.GEMINI_API_KEY || safeModel === '(missing or invalid)') continue;
-                try {
-                  const candidateModel = 'gemini-3.8-flash';
-                  const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${candidateModel}:generateContent`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
-                    body: JSON.stringify({
-                      contents: [{ role: 'user', parts: [{ text: 'Reply OK.' }] }],
-                      tools: [{ functionDeclarations: [{ name: 'list_posts', description: 'List published articles' }] }],
-                      generationConfig: { maxOutputTokens: 64 }
-                    }),
-                    signal: AbortSignal.timeout(15_000)
-                  });
-                  const body = await response.json().catch(() => ({}));
-                  console.log(`Gemini probe model=${candidateModel}; HTTP=${response.status}; API_status=${body.error?.status || 'none'}; finish_reason=${body.candidates?.[0]?.finishReason || 'none'}`);
-                } catch (error) {
-                  console.log(`Gemini probe transport=${error?.name === 'TimeoutError' ? 'timeout' : 'failed'}`);
+                for (const candidateModel of ['gemini-3.8-flash', 'gemini-3.5-flash-lite']) {
+                  try {
+                    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${candidateModel}:generateContent`, {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
+                      body: JSON.stringify({
+                        contents: [{ role: 'user', parts: [{ text: 'Reply OK.' }] }],
+                        tools: [{ functionDeclarations: [{ name: 'list_posts', description: 'List published articles' }] }],
+                        generationConfig: { maxOutputTokens: 256 }
+                      }),
+                      signal: AbortSignal.timeout(45_000)
+                    });
+                    const body = await response.json().catch(() => ({}));
+                    console.log(`Gemini probe model=${candidateModel}; HTTP=${response.status}; API_status=${body.error?.status || 'none'}; finish_reason=${body.candidates?.[0]?.finishReason || 'none'}`);
+                  } catch (error) {
+                    console.log(`Gemini probe model=${candidateModel}; transport=${error?.name === 'TimeoutError' ? 'timeout' : 'failed'}`);
+                  }
                 }
                 break;
               }
