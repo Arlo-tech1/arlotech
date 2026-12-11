@@ -61,13 +61,13 @@ function PostCover({ post, priority = false }) {
   useEffect(() => { setFailed(false); }, [post.cover]);
   return post.cover && !failed
     ? <img src={post.cover} alt={post.coverAlt || ''} loading={priority ? 'eager' : 'lazy'} fetchPriority={priority ? 'high' : 'auto'} width="1280" height="800" onError={() => setFailed(true)} />
-    : <div className="blog-cover-placeholder" aria-hidden="true"><span>Arlotech</span><BookOpen size={44} strokeWidth={1} /><span>The journal</span></div>;
+    : null;
 }
 
 function PostCard({ post }) {
-  return <article className="blog-card">
+  return <article className={`blog-card${post.cover ? "" : " blog-card-text-only"}`}>
     <a href={getPostUrl(post)} className="blog-card-link">
-      <div className="blog-card-image"><PostCover post={post} /><span>Read article</span></div>
+      {post.cover && <div className="blog-card-image"><PostCover post={post} /></div>}
       <PostMeta post={post} /><h3>{post.title}</h3>{post.excerpt && <p>{post.excerpt}</p>}
     </a>
   </article>;
@@ -103,8 +103,8 @@ export function BlogPage() {
     <div className="container"><JournalNotice error={error} source={source} refresh={refresh} /></div>
     {loading ? <JournalLoading /> : source === 'unavailable' && !posts.length ? <section className="blog-empty container"><h2>A moment to reconnect.</h2><p>Your articles will be here as soon as the journal is available again.</p><button className="button" type="button" onClick={refresh}>Try again</button></section> : <>
       {isDefault && featured && <section className="blog-feature container" aria-label="Featured article">
-        <a className="blog-feature-link" href={getPostUrl(featured)}>
-          <div className="blog-feature-image"><PostCover post={featured} priority /><span className="blog-feature-label">Featured read</span></div>
+        <a className={`blog-feature-link${featured.cover ? "" : " blog-feature-text-only"}`} href={getPostUrl(featured)}>
+          {featured.cover && <div className="blog-feature-image"><PostCover post={featured} priority /><span className="blog-feature-label">Featured read</span></div>}
           <div className="blog-feature-copy"><PostMeta post={featured} /><h2>{featured.title}</h2>{featured.introduction && <p>{featured.introduction}</p>}<span className="blog-read-pill">Read the story <BookOpen size={17} aria-hidden="true" /></span></div>
         </a>
       </section>}

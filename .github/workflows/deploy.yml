@@ -45,6 +45,12 @@ jobs:
       - name: Check PHP syntax
         run: php -l api/posts.php
 
+      - name: Validate remote deployment shell syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          sed -n '/^          script: |$/,$p' .github/workflows/deploy.yml | tail -n +2 | sed 's/^            //' | bash -n
+
       - name: Verify deployment bundle excludes server data
         shell: bash
         run: |
@@ -76,7 +82,8 @@ jobs:
           retention-days: 1
 
   deploy:
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    # Production release is explicit; merging a PR must never deploy automatically.
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     needs: verify
     runs-on: ubuntu-latest
     permissions:
@@ -130,7 +137,7 @@ jobs:
             site_root="$HOME/public_html"
             test -d "$site_root"
             if [ ! -d "$repo_dir/.git" ]; then
-              git clone --depth=1 --branch cpanel-release https://github.com/ekundayochristopher335711-sudo/arlotech.git "$repo_dir"
+              git clone --depth=1 --branch cpanel-release https://github.com/Arlo-tech1/arlotech.git "$repo_dir"
             else
               git -C "$repo_dir" fetch --depth=1 origin cpanel-release
               git -C "$repo_dir" reset --hard FETCH_HEAD
@@ -144,18 +151,34 @@ jobs:
               echo "Deployment archive contains an unsafe path."
               exit 1
             fi
+            # Preserve the live site, including server-owned posts/uploads, before replacement.
+            backup_dir="$HOME/arlotech-private-backups"
+            umask 077
+            mkdir -p "$backup_dir"
+            chmod 700 "$backup_dir"
+            test -s "$site_root/index.html"
+            site_kb=$(du -sk "$site_root" | awk '{print $1}')
+            available_kb=$(df -Pk "$backup_dir" | awk 'NR==2 {print $4}')
+            test -n "$site_kb"
+            test -n "$available_kb"
+            required_kb=$((site_kb + 262144))
+            if [ "$available_kb" -le "$required_kb" ]; then
+              echo "Deployment blocked: insufficient disk space for predeploy backup."
+              exit 1
+            fi
+            backup="$backup_dir/site-before-deploy-$(date -u +%Y%m%dT%H%M%SZ)-$$.tar"
+            pending="$backup.partial"
+            trap 'rm -f "$pending"' EXIT
+            tar -cf "$pending" -C "$site_root" .
+            test -s "$pending"
+            tar -tf "$pending" > /dev/null
+            tar -tf "$pending" | grep -Eq '^\./index[.]html$'
+            tar -xOf "$pending" ./index.html > /dev/null
+            mv "$pending" "$backup"
+            chmod 600 "$backup"
+            test -s "$backup"
+            echo "Private predeployment site backup verified; no existing backups deleted."
             tar --no-same-owner -xf "$archive" -C "$site_root"
+            test -s "$site_root/index.html"
             rm -f "$archive"
-            rm -f "$HOME/arlotech-site-deploy.tar.gz"
-            for stale in \
-              logos/christopher.jpg \
-              logos/grandtech.jpg \
-              logos/maya.jpg \
-              assets/hero-team.jpg \
-              previews/auraiq.png \
-              previews/sybphotographers.png \
-              previews/sybphotographers.webp \
-              previews/breadwrapz.png \
-              previews/breadwrapz.svg; do
-              rm -f "$site_root/$stale"
-            done
+            # Never delete unrelated public assets during normal deployment.
