@@ -56,7 +56,6 @@ function isValidSlug(slug) {
 
 export function normalizePublishedPosts(payload, fallbackPosts = []) {
   if (!Array.isArray(payload)) throw new TypeError('The journal response was not a list.');
-  const knownPosts = new Map(fallbackPosts.map(post => [post.slug, post]));
   const seen = new Set();
   return payload.flatMap(item => {
     if (!isPublishedPost(item)) return [];
@@ -64,10 +63,9 @@ export function normalizePublishedPosts(payload, fallbackPosts = []) {
     const title = text(item.title);
     if (!isValidSlug(slug) || !title || seen.has(slug)) return [];
     seen.add(slug);
-    const known = knownPosts.get(slug);
-    // Existing articles without an image field keep their decorative cover.
-    // An explicit empty image is an editor's decision and must remain empty.
-    const image = Object.hasOwn(item, 'image') ? item.image : item.cover ?? known?.cover;
+    // The published CMS post is authoritative. Missing cover means no cover:
+    // never revive an image from demo/starter articles.
+    const image = Object.hasOwn(item, 'image') ? item.image : item.cover;
     const cover = safeImageUrl(image);
     const excerpt = text(item.excerpt);
     const content = Array.isArray(item.content)
@@ -86,7 +84,7 @@ export function normalizePublishedPosts(payload, fallbackPosts = []) {
       updatedDate: text(item.updatedDate) || text(item.updated_at) || text(item.date),
       featured: item.featured === true || item.featured === 1 || item.featured === 'true',
       cover,
-      coverAlt: cover ? text(item.imageAlt) || text(item.coverAlt) || (image === known?.cover ? known?.coverAlt : '') || `${title} — article cover` : '',
+      coverAlt: cover ? text(item.imageAlt) || text(item.coverAlt) || `${title} — article cover` : '',
       introduction: text(item.introduction) || excerpt,
       takeaway: text(item.takeaway),
       content,
