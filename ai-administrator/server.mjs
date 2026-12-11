@@ -289,7 +289,21 @@ export function createServer({
         return;
       }
       const status = Number.isInteger(error.status) && error.status >= 400 && error.status < 600 ? error.status : 500;
-      sendJson(res, status, { error: status === 500 ? 'The request could not be completed.' : error.message });
+      const requestId = randomUUID();
+      if (status >= 500) {
+        // Log only controlled fields: SDK error messages may include credentials or request data.
+        console.error('AI administrator request failed', JSON.stringify({
+          requestId,
+          status,
+          code: typeof error.code === 'string' && /^gemini_[a-z]+$/.test(error.code) ? error.code : 'internal_error',
+          upstreamStatus: Number.isInteger(error.upstreamStatus) ? error.upstreamStatus : null
+        }));
+      }
+      res.setHeader('X-Request-ID', requestId);
+      sendJson(res, status, {
+        error: status === 500 ? 'The request could not be completed.' : error.message,
+        ...(status >= 500 ? { requestId } : {})
+      });
     }
   });
   server.requestTimeout = 20_000;

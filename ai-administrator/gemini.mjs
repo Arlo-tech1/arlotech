@@ -1,5 +1,14 @@
 import { GoogleGenAI } from '@google/genai';
 
+function geminiError(code, message, upstreamStatus, status = 502) {
+  const error = new Error(message);
+  error.name = 'GeminiRequestError';
+  error.status = status;
+  error.code = code;
+  if (Number.isInteger(upstreamStatus)) error.upstreamStatus = upstreamStatus;
+  return error;
+}
+
 export function createGeminiProvider({
   apiKey = process.env.GEMINI_API_KEY,
   model = process.env.GEMINI_MODEL,
@@ -36,17 +45,31 @@ export function createGeminiProvider({
             await new Promise(resolve => setTimeout(resolve, 300));
             continue;
           }
-          if (status === 429) throw new Error('Gemini rate limit reached. Try again later.');
-          if ([401, 403].includes(status)) throw new Error('Gemini rejected the configured API key.');
-          if (status === 404) throw new Error('The configured Gemini model is unavailable.');
-          if (error.name === 'TimeoutError' || error.name === 'AbortError') {
-            throw new Error('Gemini timed out. Try again.');
+          if (status === 429) {
+            throw geminiError('gemini_quota', 'Gemini quota or rate limit reached. Check the project and model limits in Google AI Studio.', status, 503);
           }
-          throw new Error('Gemini could not complete the request.');
+          if ([401, 403].includes(status)) {
+            throw geminiError('gemini_access', 'Gemini access was denied. Check the server API key and its project permissions in Google AI Studio.', status);
+          }
+          if (status === 404) {
+            throw geminiError('gemini_model', 'Gemini could not find the configured model. Check GEMINI_MODEL on the server.', status);
+          }
+          if (status === 400) {
+            throw geminiError('gemini_request', 'Gemini rejected the request. Check that the configured model supports tool calling.', status);
+          }
+          if (error.name === 'TimeoutError' || error.name === 'AbortError') {
+            throw geminiError('gemini_timeout', 'Gemini timed out. Try again.', status, 504);
+          }
+          if ([500, 502, 503, 504].includes(status)) {
+            throw geminiError('gemini_unavailable', 'Gemini is temporarily unavailable. Try again later.', status, 503);
+          }
+          throw geminiError('gemini_failure', 'Gemini request failed. Check the AI administrator server log for the request ID.', status);
         }
       }
       const parts = response.candidates?.[0]?.content?.parts;
-      if (!parts?.length) throw new Error('Gemini returned no usable response.');
+      if (!parts?.length) {
+        throw geminiError('gemini_empty', 'Gemini did not return a response. Try a shorter request or another supported model.');
+      }
       return { parts, tokens: response.usageMetadata?.totalTokenCount ?? null };
     }
   };

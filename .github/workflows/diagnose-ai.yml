@@ -1,0 +1,73 @@
+name: Diagnose hosted AI Administrator
+
+on:
+  workflow_dispatch:
+
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check AI application and Gemini availability
+        uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2
+        with:
+          host: ${{ secrets.CPANEL_SSH_HOST }}
+          username: ${{ secrets.CPANEL_SSH_USERNAME }}
+          key: ${{ secrets.CPANEL_SSH_KEY }}
+          passphrase: ${{ secrets.CPANEL_SSH_PASSPHRASE }}
+          port: 1023
+          fingerprint: SHA256:ojV26tOiaJnDnKAc2aPRN9hkIG6UzeGvcs3vzBgUzrc
+          command_timeout: 2m
+          script: |
+            set -eu
+            printf 'AI startup files:\n'
+            find "$HOME" -maxdepth 5 -type f -name startup.cjs -not -path '*/node_modules/*' -print
+            node_bin="$(command -v node || true)"
+            if [ -z "$node_bin" ]; then
+              printf 'Node is unavailable in the SSH shell.\n'
+              exit 0
+            fi
+            "$node_bin" <<'NODE'
+            const fs = require('node:fs');
+
+            function readProcessEnvironment(pid) {
+              try {
+                return Object.fromEntries(fs.readFileSync(`/proc/${pid}/environ`, 'utf8')
+                  .split('\0').filter(Boolean).map(entry => {
+                    const separator = entry.indexOf('=');
+                    return [entry.slice(0, separator), entry.slice(separator + 1)];
+                  }));
+              } catch { return null; }
+            }
+
+            (async () => {
+              const processes = fs.readdirSync('/proc').filter(name => /^\d+$/.test(name));
+              let found = false;
+              for (const pid of processes) {
+                const env = readProcessEnvironment(pid);
+                if (!env || !env.POSTS_FILE || !env.AI_DATA_DIR || !env.PUBLIC_BASE_URL?.includes('assistant.arlotech.com.ng')) continue;
+                found = true;
+                const model = env.GEMINI_MODEL;
+                const safeModel = typeof model === 'string' && /^[a-zA-Z0-9_.-]+$/.test(model) ? model : '(missing or invalid)';
+                console.log(`AI process found; model=${safeModel}; key_present=${Boolean(env.GEMINI_API_KEY)}`);
+                if (!env.GEMINI_API_KEY || safeModel === '(missing or invalid)') continue;
+                try {
+                  const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
+                    body: JSON.stringify({
+                      contents: [{ role: 'user', parts: [{ text: 'Reply OK.' }] }],
+                      tools: [{ functionDeclarations: [{ name: 'list_posts', description: 'List published articles' }] }],
+                      generationConfig: { maxOutputTokens: 64 }
+                    }),
+                    signal: AbortSignal.timeout(15_000)
+                  });
+                  const body = await response.json().catch(() => ({}));
+                  console.log(`Gemini probe HTTP=${response.status}; API_status=${body.error?.status || 'none'}; finish_reason=${body.candidates?.[0]?.finishReason || 'none'}`);
+                } catch (error) {
+                  console.log(`Gemini probe transport=${error?.name === 'TimeoutError' ? 'timeout' : 'failed'}`);
+                }
+                break;
+              }
+              if (!found) console.log('AI process environment was unavailable to this SSH session.');
+            })().catch(() => { console.log('Gemini probe could not run.'); process.exitCode = 1; });
+            NODE

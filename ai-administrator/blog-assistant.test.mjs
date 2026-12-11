@@ -54,6 +54,36 @@ test('the Gemini adapter retries temporary failures and reports usage', async ()
   assert.equal(requests, 2);
 });
 
+test('Gemini failures expose a safe reason without returning upstream error text', async () => {
+  const cases = [
+    [429, 'gemini_quota', 503],
+    [403, 'gemini_access', 502],
+    [404, 'gemini_model', 502],
+    [400, 'gemini_request', 502],
+    [500, 'gemini_unavailable', 503]
+  ];
+  for (const [upstreamStatus, code, status] of cases) {
+    const client = { models: { async generateContent() {
+      throw Object.assign(new Error('private-api-key-and-prompt'), { status: upstreamStatus });
+    } } };
+    const provider = createGeminiProvider({ model: 'configured-model', client });
+    await assert.rejects(
+      provider.generate({ messages: [{ role: 'user', parts: [{ text: 'Hello' }] }], tools: [] }),
+      error => error.code === code && error.status === status &&
+        error.upstreamStatus === upstreamStatus && !error.message.includes('private-api-key-and-prompt')
+    );
+  }
+});
+
+test('Gemini reports an empty model response without exposing internal data', async () => {
+  const client = { models: { async generateContent() { return { candidates: [] }; } } };
+  const provider = createGeminiProvider({ model: 'configured-model', client });
+  await assert.rejects(
+    provider.generate({ messages: [{ role: 'user', parts: [{ text: 'Hello' }] }], tools: [] }),
+    error => error.code === 'gemini_empty' && error.status === 502
+  );
+});
+
 test('answers structure questions through the public site inspection tool', async () => {
   let requestCount = 0;
   const provider = {

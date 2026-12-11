@@ -156,3 +156,29 @@ test('stores an AI article proposal, then requires explicit approval', async t =
   assert.equal(approval.status, 200);
   assert.equal((await approval.json()).status, 'approved');
 });
+
+test('returns a safe Gemini failure with a request ID while hiding unexpected failures', async t => {
+  const provider = { async generate() {
+    throw Object.assign(new Error('Gemini could not find the configured model.'), {
+      status: 502,
+      code: 'gemini_model',
+      upstreamStatus: 404
+    });
+  } };
+  const { post } = await testServer(t, { provider });
+  const login = await post('/api/login', { password });
+  const cookie = login.headers.get('set-cookie').split(';')[0];
+  const { csrfToken } = await login.json();
+  const headers = { Cookie: cookie, 'X-CSRF-Token': csrfToken };
+  const answer = await post('/api/chat', { message: 'Hello' }, { headers });
+  assert.equal(answer.status, 502);
+  const body = await answer.json();
+  assert.equal(body.error, 'Gemini could not find the configured model.');
+  assert.match(body.requestId, /^[a-f0-9-]{36}$/);
+  assert.equal(answer.headers.get('x-request-id'), body.requestId);
+
+  provider.generate = async () => { throw new Error('private-path-or-secret'); };
+  const unexpected = await post('/api/chat', { message: 'Hello again' }, { headers });
+  assert.equal(unexpected.status, 500);
+  assert.equal((await unexpected.json()).error, 'The request could not be completed.');
+});
