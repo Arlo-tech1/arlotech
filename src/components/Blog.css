@@ -54,3 +54,15 @@
 @media(prefers-reduced-motion:reduce){.blog-feature-image img,.blog-card-image img,.blog-card-image>span{transition:none}}
 @media(max-width:700px){.blog-notice{display:block;padding:16px 18px}.blog-notice button{margin-top:7px;padding-left:0}.blog-loading{min-height:250px}.blog-loading-article{min-height:65vh}.article-layout-no-cover{margin-top:36px;margin-bottom:40px}.article-rich-content{font-size:17px;line-height:1.8}.article-rich-content h2{font-size:30px}.article-rich-content h3{font-size:26px}.article-rich-content h2,.article-rich-content h3,.article-rich-content h4,.article-rich-content h5,.article-rich-content h6{scroll-margin-top:105px;margin-block:32px 18px}.article-rich-content blockquote{padding-inline:18px}.article-rich-content table{font-size:15px}.blog-cover-placeholder{min-height:160px}.blog-notice p{font-size:14px}}
 @media(prefers-reduced-motion:reduce){.blog-loading-mark{animation:none}}
+
+/* No uploaded cover: present the article as a deliberate, text-led card. */
+.blog-card-text-only{border-top:2px solid var(--ocean);padding-top:22px}
+.blog-card-text-only .blog-meta{margin-top:0}
+.blog-card-text-only h3{max-width:25ch}
+.blog-feature-link.blog-feature-text-only{display:block;background:var(--ink)}
+.blog-feature-text-only .blog-feature-copy{padding:clamp(34px,6vw,72px);min-height:320px}
+.blog-feature-text-only h2{max-width:20ch}
+/* If an uploaded image fails to load, do not expose a blank decorative frame. */
+.blog-card-image:not(:has(img)),.blog-feature-image:not(:has(img)){display:none}
+.blog-feature-link:not(:has(.blog-feature-image img)){display:block}
+@media(max-width:700px){.blog-card-text-only{padding-top:18px}.blog-feature-text-only .blog-feature-copy{min-height:0;padding:32px 24px}}
