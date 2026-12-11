@@ -1,7 +1,10 @@
 name: Diagnose hosted AI Administrator
 
 on:
-  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/diagnose-ai.yml
 
 jobs:
   diagnose:
