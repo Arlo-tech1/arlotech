@@ -121,6 +121,37 @@ jobs:
                 exit 1
               fi
             fi
+            # Check that successful APIs actually return published content, not just HTTP 200.
+            if command -v curl >/dev/null 2>&1 && command -v php >/dev/null 2>&1; then
+              for kind in posts reviews; do
+                url="https://arlotech.com.ng/api/${kind}.php"
+                curl --fail --silent --show-error --max-time 20 "$url" | php -r '
+                  $json = stream_get_contents(STDIN);
+                  $records = json_decode($json, true);
+                  if (!is_array($records) || array_values($records) !== $records) {
+                    fwrite(STDERR, "API did not return a JSON list.\\n");
+                    exit(1);
+                  }
+                  echo "Public " . $argv[1] . " count: " . count($records) . "\\n";
+                ' "$kind"
+              done
+              # Read only a count by publication status, without displaying any review content.
+              php -r '
+                $reviews = @include $argv[1];
+                if (!is_array($reviews)) {
+                  fwrite(STDERR, "Private review store is not readable as a list.\\n");
+                  exit(1);
+                }
+                $counts = ["approved" => 0, "pending" => 0, "other" => 0];
+                foreach ($reviews as $review) {
+                  $status = $review["status"] ?? "other";
+                  if (!isset($counts[$status])) $status = "other";
+                  $counts[$status]++;
+                }
+                echo "Stored reviews: approved=" . $counts["approved"] .
+                  " pending=" . $counts["pending"] . " other=" . $counts["other"] . "\\n";
+              ' "$api/reviews-store.php"
+            fi
             # A working AI subdomain is separate; do not touch or restart it.
             if command -v curl >/dev/null 2>&1; then
               http_code=$(curl -sS -L --max-time 20 -o /dev/null -w '%{http_code}' https://arlotech.com.ng/ || true)
