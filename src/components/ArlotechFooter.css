@@ -1,0 +1,46 @@
+.arlotech-tear-footer{width:100%;--fs:15px}
+.arlotech-tear-footer .tpf-top{padding-inline:6%;gap:16px}
+.arlotech-tear-footer .tpf-top .tpf-row{gap:6px}
+.arlotech-tear-footer .tpf-top .tpf-ib{width:36px;height:44px;margin:0;flex:none}
+.arlotech-tear-footer .tpf-top .tpf-ico{width:21px;height:21px}
+.arlotech-tear-footer .tpf-top :focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.arlotech-tear-footer .tpf-wordmark-row{display:flex;align-items:center;gap:.035em;font-size:min(13cqw,145px)}
+.arlotech-tear-footer .tpf-brand-logo{display:block;flex:none;width:.82em;margin-right:-.045em;aspect-ratio:1;translate:0 -.055em}
+.arlotech-tear-footer .tpf-brand-logo picture,.arlotech-tear-footer .tpf-brand-logo img{display:block;width:100%;height:100%;object-fit:contain}
+.arlotech-tear-footer .tpf-word{font-size:inherit;letter-spacing:-.065em}
+.arlotech-tear-footer .tpf-col{top:24%;font-size:14px;gap:8px}
+.arlotech-tear-footer .tpf-col ul{gap:7px}
+.arlotech-tear-footer .tpf-col li button{text-align:inherit;transition:opacity .2s}
+.arlotech-tear-footer .tpf-col li button:hover{opacity:.7}
+.arlotech-tear-footer .tpf-big{font-size:clamp(22px,2.8vw,34px)}
+.arlotech-tear-footer .tpf-foot{padding-inline:6%}
+.arlotech-tear-footer .tpf-status{top:68%;color:var(--tpf-on-paper);font-size:clamp(15px,1.6vw,20px);text-decoration:underline;text-underline-offset:5px}
+.arlotech-tear-footer .tpf-badge{display:none}
+.arlotech-tear-footer .tpf-live::after{animation:none;display:none}
+.arlotech-tear-footer .tpf-brand{top:76%}
+.arlotech-tear-footer .tpf-eye{color:var(--tpf-on-paper);background:none;-webkit-text-fill-color:currentColor}
+.arlotech-tear-footer .tpf-col h3{opacity:1}
+.arlotech-tear-footer .tpf-credit{position:static;transform:none;opacity:1;font-size:11px;letter-spacing:.04em}
+.arlotech-tear-footer .tpf-bub{color:var(--tpf-on-paper);background:#dfe4e6}
+.arlotech-tear-footer .tpf-dots i{background:var(--tpf-on-paper)}
+@media(max-width:1000px){.arlotech-tear-footer .tpf-mail span{display:none}}
+@media(max-width:620px){
+ .arlotech-tear-footer .tpf-top{top:8%;padding-inline:7%;gap:6px}
+ .arlotech-tear-footer .tpf-top .tpf-row{gap:0;flex:1;justify-content:space-between;min-width:0}
+ .arlotech-tear-footer .tpf-top .tpf-ib{width:clamp(24px,7vw,32px)}
+ .arlotech-tear-footer .tpf-top .tpf-ico{width:16px;height:16px}
+ .arlotech-tear-footer .tpf-top .tpf-mail{width:24px;height:44px;padding:0;justify-content:center}
+ .arlotech-tear-footer .tpf-status{top:69%;font-size:14px}
+ .arlotech-tear-footer .tpf-badge{top:21%}
+ .arlotech-tear-footer .tpf-col{top:23%;font-size:13px;gap:9px;max-width:44%}
+ .arlotech-tear-footer .tpf-col.l{left:6%}
+ .arlotech-tear-footer .tpf-col.r{right:6%}
+ .arlotech-tear-footer .tpf-col ul{gap:9px}
+ .arlotech-tear-footer .tpf-col li:nth-child(n+3){display:list-item}
+ .arlotech-tear-footer .tpf-big{font-size:18px;margin-top:8px}
+ .arlotech-tear-footer .tpf-brand{top:77%}
+ .arlotech-tear-footer .tpf-eye{font-size:14px}
+ .arlotech-tear-footer .tpf-foot{font-size:12px;gap:10px}
+ .arlotech-tear-footer .tpf-foot{align-items:flex-start;flex-direction:column;bottom:4%;gap:8px}
+ .arlotech-tear-footer .tpf-credit{font-size:9px}
+}

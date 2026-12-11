@@ -30,13 +30,13 @@ jobs:
         run: npm ci
 
       - name: Build cPanel website bundle
-        run: npm run build
+        run: npm run deploy:prepare
 
       - name: Install administrator dependencies
         run: npm ci --prefix ai-administrator
 
-      - name: Test administrator
-        run: npm test --prefix ai-administrator
+      - name: Test website, PHP API and administrator
+        run: npm test
 
       - name: Check PHP syntax
         run: php -l api/posts.php
@@ -148,6 +148,8 @@ jobs:
               logos/maya.jpg \
               assets/hero-team.jpg \
               previews/auraiq.png \
+              previews/sybphotographers.png \
+              previews/sybphotographers.webp \
               previews/breadwrapz.png \
               previews/breadwrapz.svg; do
               rm -f "$site_root/$stale"

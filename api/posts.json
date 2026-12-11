@@ -102,7 +102,28 @@
       "For design, tools like Midjourney and Canva's AI features can generate logos, social media graphics, and website mockups in minutes. Perfect for brainstorming or getting a first draft before handing it to a real designer.",
       "For customer service, AI chatbots can handle common questions 24/7. Tools like Tidio and Intercom let you set up automated responses that feel natural and actually help customers.",
       "For productivity, tools like Notion AI, Otter.ai (for transcribing meetings), and Zapier (for automating repetitive tasks) can free up hours every week. Time you can spend on growing your business instead of admin work.",
-      "The key is to use AI as an assistant, not a replacement. It handles the repetitive work so you can focus on the creative, strategic decisions that actually grow your business."
+    "The key is to use AI as an assistant, not a replacement. It handles the repetitive work so you can focus on the creative, strategic decisions that actually grow your business."
+  ]
+  },
+  {
+    "slug": "website-project-brief-checklist",
+    "title": "What to Prepare Before Starting a Website Project",
+    "excerpt": "A clear brief helps turn a rough idea into a useful website plan. Gather these six details before your first design conversation.",
+    "category": "Web design",
+    "date": "December 11, 2026",
+    "readTime": "5 min read",
+    "author": "Christopher Segun",
+    "featured": true,
+    "image": "/previews/recalro.webp",
+    "imageAlt": "Recalro learning platform from the Arlotech portfolio",
+    "content": [
+      "You do not need a finished plan to talk with a web designer. A little context about your business, your customers and the change you want the website to make is enough to begin.",
+      "Start by describing the people you want to reach and the main thing you want them to do. That could be requesting a quote, booking an appointment, exploring your work or buying a product.",
+      "List the services, products and questions the site should cover. This helps shape the pages and features around the information customers need.",
+      "Gather the materials you already have: your logo, brand colours, photographs, product details, service descriptions and contact information. Mark anything that still needs to be written or decided.",
+      "Share examples of websites you like and what works for you on them. You can also mention what you would avoid. The reason behind your preference is more useful than a reference alone.",
+      "If you know your budget range or preferred launch date, include it. Both are optional, and neither needs to be exact. They help shape a realistic scope and timeline.",
+      "A useful first brief can fit on one page: who the site is for, what it should help them do, what content you have, and what questions you want to resolve together."
     ]
   }
 ]

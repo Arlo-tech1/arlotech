@@ -1,4 +1,5 @@
 <?php
+header('X-Robots-Tag: noindex, nofollow, nosnippet');
 require_once __DIR__ . '/config.php';
 
 function withPostsWriteLock($operation) {
@@ -88,9 +89,24 @@ function runPostsWrite($operation) {
 
 $method = $_SERVER['REQUEST_METHOD'];
 
-// GET: public, no auth needed
+// A status was not stored by the original CMS. Those articles remain published.
+function postIsPublished($post) {
+    return (!array_key_exists('status', $post) || $post['status'] === 'published')
+        && (!array_key_exists('published', $post) || !in_array($post['published'], [false, 0, 'false'], true));
+}
+
+// GET: public visitors receive published articles only. Asking for the admin
+// collection always verifies the existing server-side authentication first.
 if ($method === 'GET') {
+    $admin = isset($_GET['admin']) && $_GET['admin'] === '1';
+    if ($admin) checkAuth();
+
+    header('Cache-Control: no-store');
+    header('Vary: Authorization');
     $posts = readPosts();
+    if (!$admin) {
+        $posts = array_values(array_filter($posts, 'postIsPublished'));
+    }
 
     // Single post by slug
     if (isset($_GET['slug'])) {
@@ -114,6 +130,17 @@ if ($method === 'GET') {
 checkAuth();
 
 $input = json_decode(file_get_contents('php://input'), true);
+if (!is_array($input)) {
+    http_response_code(400);
+    echo json_encode(['error' => 'Invalid post data']);
+    exit();
+}
+
+if (array_key_exists('status', $input) && !in_array($input['status'], ['draft', 'published'], true)) {
+    http_response_code(400);
+    echo json_encode(['error' => 'Post status must be draft or published']);
+    exit();
+}
 
 // POST: create new post
 if ($method === 'POST') {
@@ -144,6 +171,9 @@ if ($method === 'POST') {
             'readTime' => $input['readTime'] ?? '5 min read',
             'author' => $input['author'] ?? 'Christopher Segun Ekundayo',
             'featured' => $input['featured'] ?? false,
+            // Preserve immediate publishing for older API clients. The new
+            // editor sends an explicit status when saving or publishing.
+            'status' => $input['status'] ?? 'published',
             'image' => $input['image'] ?? '',
             'content' => $input['content'],
         ];
@@ -178,6 +208,12 @@ if ($method === 'PUT') {
                 if (isset($input['readTime'])) $post['readTime'] = $input['readTime'];
                 if (isset($input['author'])) $post['author'] = $input['author'];
                 if (isset($input['featured'])) $post['featured'] = $input['featured'];
+                if (isset($input['status'])) {
+                    $post['status'] = $input['status'];
+                    // Normalize a legacy optional visibility flag when the
+                    // administrator explicitly changes publication status.
+                    unset($post['published']);
+                }
                 if (isset($input['content'])) $post['content'] = $input['content'];
                 if (array_key_exists('image', $input)) $post['image'] = $input['image'];
                 $found = true;

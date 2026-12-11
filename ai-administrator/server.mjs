@@ -150,6 +150,7 @@ export function createServer({
   const chatRequests = new Map();
 
   const server = createHttpServer(async (req, res) => {
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow, nosnippet');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'no-referrer');
     res.setHeader('X-Frame-Options', 'DENY');

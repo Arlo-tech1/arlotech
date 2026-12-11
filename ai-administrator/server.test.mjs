@@ -7,6 +7,15 @@ import { join } from 'node:path';
 import { once } from 'node:events';
 import { createServer } from './server.mjs';
 
+test('administrator excludes both its UI and API errors from indexing', async t => {
+  const app = await testServer(t);
+  const address = app.origin;
+  for (const path of ['/', '/api/not-a-route']) {
+    const response = await fetch(`${address}${path}`);
+    assert.equal(response.headers.get('x-robots-tag'), 'noindex, nofollow, nosnippet');
+  }
+});
+
 const password = 'local-test-password-123';
 
 async function testServer(t, { provider, diagnose } = {}) {

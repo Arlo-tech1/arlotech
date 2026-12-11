@@ -1,4 +1,18 @@
 User-agent: *
 Allow: /
 
+# Admin, APIs and review submission use noindex headers/meta tags.
+# Keep them crawlable so search engines can read the removal instruction.
+# Sensitive source/config paths are denied by Apache, not protected by this file.
+Disallow: /.git/
+Disallow: /.github/
+Disallow: /.codex/
+Disallow: /.agents/
+Disallow: /node_modules/
+Disallow: /scripts/
+Disallow: /tests/
+Disallow: /src/
+Disallow: /site-build/
+Disallow: /ai-administrator/
+
 Sitemap: https://arlotech.com.ng/sitemap.xml

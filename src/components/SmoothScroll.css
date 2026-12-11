@@ -1,0 +1,46 @@
+/* Lenis drives wheel/anchor interpolation while it is active. Its removal
+   restores the site's native behavior for admin, dialogs and reduced motion. */
+html.lenis {
+  scroll-behavior: auto !important;
+}
+
+.arlotech-back-to-top {
+  position: fixed;
+  z-index: 70;
+  right: 20px;
+  bottom: calc(20px + var(--arlotech-cookie-height, 0px));
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 1px solid #ffffff30;
+  border-radius: 50%;
+  background: var(--ink, #121314);
+  color: var(--paper, #fafafa);
+  box-shadow: 0 8px 24px #12131426;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background .2s, transform .2s, bottom .2s;
+}
+
+.arlotech-back-to-top:hover {
+  background: var(--ocean, #006989);
+  transform: translateY(-2px);
+}
+
+.arlotech-back-to-top:focus-visible {
+  outline: 3px solid var(--ocean, #006989);
+  outline-offset: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .arlotech-back-to-top {
+    transition: none;
+  }
+  .arlotech-back-to-top:hover {
+    transform: none;
+  }
+}

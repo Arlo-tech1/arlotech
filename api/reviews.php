@@ -1,23 +1,89 @@
 <?php
+header('X-Robots-Tag: noindex, nofollow, nosnippet');
 require_once __DIR__ . '/config.php';
 
-function readReviews() {
-    $reviews = include __DIR__ . '/reviews-store.php';
+function readReviews($strict = false) {
+    $file = __DIR__ . '/reviews-store.php';
+    if (!file_exists($file)) return [];
+    $reviews = include $file;
+    if ($strict && !is_array($reviews)) {
+        throw new RuntimeException('Review data is invalid.');
+    }
     return is_array($reviews) ? $reviews : [];
+}
+
+// Lock a persistent sidecar, not the data file that is replaced by rename().
+// The OS releases flock if a PHP worker exits unexpectedly.
+function withReviewsWriteLock($operation) {
+    $lock = @fopen(__DIR__ . '/.reviews.lock', 'c');
+    if ($lock === false) throw new RuntimeException('Could not open review lock.');
+    $locked = false;
+    $deadline = microtime(true) + 10;
+    try {
+        while (!$locked) {
+            $wouldBlock = 0;
+            $locked = flock($lock, LOCK_EX | LOCK_NB, $wouldBlock);
+            if ($locked) break;
+            if (!$wouldBlock) throw new RuntimeException('Could not lock review data.');
+            if (microtime(true) >= $deadline) throw new RuntimeException('Review store is busy.', 503);
+            usleep(25000);
+        }
+        return $operation();
+    } finally {
+        if ($locked) flock($lock, LOCK_UN);
+        fclose($lock);
+    }
 }
 
 function writeReviews($reviews) {
     $file = __DIR__ . '/reviews-store.php';
-    $temporary = $file . '.tmp';
+    $temporary = $file . '.' . bin2hex(random_bytes(8)) . '.tmp';
     $contents = "<?php\nreturn " . var_export(array_values($reviews), true) . ";\n";
-    if (file_put_contents($temporary, $contents, LOCK_EX) === false) {
-        return false;
+    $handle = @fopen($temporary, 'x');
+    if ($handle === false) throw new RuntimeException('Could not open temporary review file.');
+    try {
+        $length = strlen($contents);
+        $written = 0;
+        while ($written < $length) {
+            $count = fwrite($handle, substr($contents, $written));
+            if ($count === false || $count === 0) throw new RuntimeException('Could not write review data.');
+            $written += $count;
+        }
+        if (!fflush($handle)) throw new RuntimeException('Could not flush review data.');
+        if (function_exists('fsync') && !fsync($handle)) throw new RuntimeException('Could not sync review data.');
+        fclose($handle);
+        $handle = false;
+        $permissions = @fileperms($file);
+        if ($permissions !== false) @chmod($temporary, $permissions & 0777);
+        if (!@rename($temporary, $file)) throw new RuntimeException('Could not replace review data.');
+        if (function_exists('opcache_invalidate')) @opcache_invalidate($file, true);
+    } finally {
+        if ($handle !== false) fclose($handle);
+        if (file_exists($temporary)) @unlink($temporary);
     }
-    return rename($temporary, $file);
+    return true;
+}
+
+function runReviewsWrite($operation, $message) {
+    try {
+        return withReviewsWriteLock($operation);
+    } catch (Throwable $error) {
+        error_log('Review write failed: ' . $error->getMessage());
+        $busy = $error->getCode() === 503;
+        http_response_code($busy ? 503 : 500);
+        echo json_encode(['error' => $busy ? 'Review store is busy. Please try again.' : $message]);
+        exit();
+    }
 }
 
 function requestHasAuthorization() {
-    $authorization = $_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '';
+    $authorization = '';
+    foreach (['HTTP_AUTHORIZATION', 'REDIRECT_HTTP_AUTHORIZATION', 'REDIRECT_HTTP_HTTP_AUTHORIZATION'] as $key) {
+        if (!empty($_SERVER[$key])) {
+            $authorization = $_SERVER[$key];
+            break;
+        }
+    }
     if (!$authorization && function_exists('getallheaders')) {
         foreach (getallheaders() as $key => $value) {
             if (strtolower($key) === 'authorization') {
@@ -32,6 +98,8 @@ function requestHasAuthorization() {
 $method = $_SERVER['REQUEST_METHOD'];
 
 if ($method === 'GET') {
+    header('Cache-Control: no-store');
+    header('Vary: Authorization');
     $admin = requestHasAuthorization();
     if ($admin) {
         checkAuth();
@@ -94,7 +162,6 @@ if ($method === 'POST') {
     $attempts['count']++;
     file_put_contents($lockFile, json_encode($attempts), LOCK_EX);
 
-    $reviews = readReviews();
     $review = [
         'id' => bin2hex(random_bytes(12)),
         'name' => $name,
@@ -105,13 +172,11 @@ if ($method === 'POST') {
         'status' => 'pending',
         'createdAt' => gmdate(DATE_ATOM),
     ];
-    $reviews[] = $review;
-
-    if (!writeReviews($reviews)) {
-        http_response_code(500);
-        echo json_encode(['error' => 'Could not save your review. Please try again later.']);
-        exit();
-    }
+    runReviewsWrite(function() use ($review) {
+        $reviews = readReviews(true);
+        $reviews[] = $review;
+        writeReviews($reviews);
+    }, 'Could not save your review. Please try again later.');
 
     http_response_code(201);
     echo json_encode(['success' => true]);
@@ -129,28 +194,26 @@ if ($method === 'PUT') {
         exit();
     }
 
-    $reviews = readReviews();
-    $found = false;
-    foreach ($reviews as &$review) {
-        if ($review['id'] === $id) {
-            $review['status'] = $status;
-            $found = true;
-            break;
+    $found = runReviewsWrite(function() use ($id, $status) {
+        $reviews = readReviews(true);
+        $found = false;
+        foreach ($reviews as &$review) {
+            if ($review['id'] === $id) {
+                $review['status'] = $status;
+                $found = true;
+                break;
+            }
         }
-    }
-    unset($review);
+        unset($review);
+        if ($found) writeReviews($reviews);
+        return $found;
+    }, 'Could not update review');
 
     if (!$found) {
         http_response_code(404);
         echo json_encode(['error' => 'Review not found']);
         exit();
     }
-    if (!writeReviews($reviews)) {
-        http_response_code(500);
-        echo json_encode(['error' => 'Could not update review']);
-        exit();
-    }
-
     echo json_encode(['success' => true]);
     exit();
 }

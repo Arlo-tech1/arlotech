@@ -1,9 +1,47 @@
+Options -Indexes -MultiViews
+ErrorDocument 404 /seo-pages/not-found.html
+
+<IfModule mod_headers.c>
+  Header always set X-Robots-Tag "noindex, nofollow, nosnippet" "expr=%{REQUEST_URI} =~ m#^/(?:admin(?:/|$)|legacy-admin[.]html$|api(?:/|$)|ai-administrator(?:/|$)|seo-pages/(?:admin|not-found)[.]html$)#"
+  Header always set X-Robots-Tag "noindex, follow" "expr=%{REQUEST_URI} =~ m#^/(?:reviews/?$|seo-pages/reviews[.]html$)#"
+  Header always set X-Robots-Tag "noindex, nofollow" "expr=%{REQUEST_STATUS} >= 400"
+  # Previews and staging copies must not compete with the production domain.
+  Header always set X-Robots-Tag "noindex, nofollow" "expr=req('Host') !~ m#^(?:www[.])?arlotech[.]com[.]ng(?::[0-9]+)?$#i"
+</IfModule>
+
+<FilesMatch "^(?:favicon[.]ico|favicon(?:-[0-9]+x[0-9]+)?[.](?:svg|png)|apple-touch-icon[.]png|mask-icon[.]svg)$">
+  <IfModule mod_headers.c>
+    Header set Cache-Control "public, max-age=86400, must-revalidate"
+  </IfModule>
+</FilesMatch>
+
 <IfModule mod_rewrite.c>
   RewriteEngine On
   RewriteBase /
 
   # Pass Authorization header through to PHP (stripped by Apache on cPanel by default)
   RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+  # Deny source, credentials, histories and build tooling even after a bad upload.
+  # ACME and Search Console verification under .well-known remain available.
+  RewriteRule (^|/)\.(?!well-known(?:/|$)) - [F,L]
+  RewriteRule ^(?:src|scripts|tests|node_modules|site-build|ai-administrator)(?:/|$) - [F,L,NC]
+  RewriteRule ^(?:package(?:-lock)?[.]json|vite[.]config[.][a-z]+|README(?:[.]md)?|DEPLOYMENT[.]md|.*[.](?:zip|tar|tgz|sql|log))$ - [F,L,NC]
+
+  # One production hostname and HTTPS URL for each page.
+  RewriteCond %{HTTP_HOST} ^(?:www\.)?arlotech\.com\.ng$ [NC]
+  RewriteCond %{HTTPS} !=on
+  RewriteRule ^ https://arlotech.com.ng%{REQUEST_URI} [R=301,L,NE]
+  RewriteCond %{HTTP_HOST} ^www\.arlotech\.com\.ng$ [NC]
+  RewriteRule ^ https://arlotech.com.ng%{REQUEST_URI} [R=301,L,NE]
+
+  # Only direct requests redirect: internal metadata rewrites below still work.
+  RewriteCond %{THE_REQUEST} \s/+index\.html(?:[?\s]) [NC]
+  RewriteRule ^index\.html$ / [R=301,L]
+  RewriteCond %{THE_REQUEST} \s/+seo-pages/([A-Za-z0-9/-]+)\.html(?:[?\s]) [NC]
+  RewriteRule ^seo-pages/(?!not-found\.html$) /%1 [R=301,L,NE]
+  RewriteRule ^legacy-admin\.html$ /admin [R=301,L]
+  RewriteRule ^((?:about|services|work|process|infrastructure|blog|contact|reviews|admin|privacy|terms)(?:/[^/.]+)?)/$ /$1 [R=301,L,NE]
 
   # Serve route-specific metadata so search engines see the correct canonical before JavaScript runs
   RewriteRule ^about/?$ /seo-pages/about.html [L]
@@ -18,15 +56,21 @@
   RewriteRule ^blog/choosing-right-domain-name/?$ /seo-pages/blog/choosing-right-domain-name.html [L]
   RewriteRule ^blog/website-speed-matters/?$ /seo-pages/blog/website-speed-matters.html [L]
   RewriteRule ^blog/ai-tools-every-entrepreneur-should-know/?$ /seo-pages/blog/ai-tools-every-entrepreneur-should-know.html [L]
+  RewriteRule ^blog/website-project-brief-checklist/?$ /seo-pages/blog/website-project-brief-checklist.html [L]
   RewriteRule ^contact/?$ /seo-pages/contact.html [L]
-  RewriteRule ^admin/?$ /legacy-admin.html [L]
+  RewriteRule ^reviews/?$ /seo-pages/reviews.html [L]
+  RewriteRule ^admin/?$ /seo-pages/admin.html [L]
   RewriteRule ^privacy/?$ /seo-pages/privacy.html [L]
   RewriteRule ^terms/?$ /seo-pages/terms.html [L]
 
   RewriteRule ^index\.html$ - [L]
   RewriteCond %{REQUEST_FILENAME} !-f
   RewriteCond %{REQUEST_FILENAME} !-d
-  RewriteRule . /index.html [L]
+  # CMS article slugs resolve in React; other missing URLs return a real 404.
+  RewriteRule ^blog/[^/.]+$ /index.html [L]
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteRule . - [R=404,L]
 </IfModule>
 
 # Caching

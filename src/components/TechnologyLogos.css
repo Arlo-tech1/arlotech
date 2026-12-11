@@ -1,0 +1,16 @@
+.technology-loop{min-width:0;flex:1;width:100%;position:relative;contain:inline-size}
+.technology-loop>div{width:100%;min-width:0}
+.technology-loop .logoloop{padding-block:18px}
+.technology-loop .logoloop__label{font-family:var(--body);font-size:21px;font-weight:500;letter-spacing:-.035em}
+.technology-loop .logoloop__content{gap:12px}
+.technology-loop .logoloop__content:hover{color:var(--ocean)}
+.technology-loop-toggle{display:flex;gap:12px;align-items:center;padding:8px 0;margin-top:4px;background:none;color:inherit;font:inherit;font-size:13px;opacity:.7}
+.technology-loop-toggle:hover,.technology-loop-toggle:focus-visible{opacity:1}
+.fbc-name-strips .technology-loop{color:#fafafa;overflow:hidden}
+.fbc-name-strips{grid-template-columns:minmax(0,1fr);min-width:0}
+.fbc-name-strip{min-width:0;max-width:100%}
+.fbc-name-strips .technology-loop .logoloop{padding-block:30px}
+.fbc-name-strips .technology-loop .logoloop__label{font-size:26px}
+.fbc-name-strips .technology-loop .logoloop__content:hover{color:#a9d9e7}
+@media(max-width:700px){.technology-loop .logoloop__label,.fbc-name-strips .technology-loop .logoloop__label{font-size:19px}.fbc-name-strips .technology-loop .logoloop{padding-block:20px}}
+@media(prefers-reduced-motion:reduce){.technology-loop-toggle{display:none}}

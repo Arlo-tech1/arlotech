@@ -1,52 +1,159 @@
+// Current project destinations checked on 11 December 2026.
+// Mikun and Havenly previews were captured from their live websites.
+// Other earlier work and product experiments are listed in the text archive.
 export const projects = [
   {
-    title: 'Havenly', category: 'Real estate', group: 'Business & community',
-    summary: 'A property experience that makes the next viewing feel simple.',
-    image: '/previews/havenly.png', href: 'https://havenlyrealtors.vercel.app/',
-    number: '01', featured: true,
+    "title": "Recalro",
+    "category": "Learning platform",
+    "group": "Web apps",
+    "summary": "A connected learning workspace with an AI tutor, flashcards, study materials and exam practice.",
+    "image": "/previews/recalro.webp",
+    "href": "https://recalro.vercel.app/",
+    "number": "01",
+    "featured": true,
+    "caseStudy": {
+      "focus": "Bring learning materials, revision tools and exam practice together in one workspace.",
+      "experience": "Recalro combines an AI tutor, flashcards, study materials and exam practice in a connected learning platform.",
+      "outcome": "Learners can move between studying, asking questions and practising for exams in one place."
+    }
   },
   {
-    title: 'Itan Clothing', category: 'E-commerce', group: 'Stores & brands',
-    summary: 'A considered storefront for a contemporary fashion label.',
-    image: '/previews/itan-clothing.png', href: 'https://itan-clothing.vercel.app/',
-    number: '02', featured: true,
+    "title": "SNUPIBG",
+    "category": "Creator platform",
+    "group": "Creative & media",
+    "summary": "An immersive creator website bringing streams, game replays, writing and research into one world.",
+    "image": "/previews/snupibg.webp",
+    "href": "https://snupibg.com/",
+    "number": "02",
+    "featured": true
   },
   {
-    title: 'Olumide Adeyemi', category: 'Professional services', group: 'Business & community',
-    summary: 'A calm, confident digital presence for a legal practice.',
-    image: '/previews/olumideadeyemi.png', href: 'https://olumideadeyemi.vercel.app/',
-    number: '03', featured: false,
+    "title": "H.O.F Studio",
+    "category": "Photography",
+    "group": "Creative & media",
+    "summary": "An expressive photography portfolio for House of Fatoba, built around portraits, celebrations and editorial work.",
+    "image": "/previews/hof.webp",
+    "href": "https://hofphotograhers.vercel.app/",
+    "number": "03",
+    "featured": true,
+    "caseStudy": {
+      "focus": "Give the photography room to lead across portrait, celebration and editorial work.",
+      "experience": "An expressive portfolio for House of Fatoba, organized around the different kinds of photography the studio creates.",
+      "outcome": "Visitors can explore the studio’s work through a portfolio built around its images and specialties."
+    }
   },
   {
-    title: 'Aurum', category: 'Web application', group: 'Web apps',
-    summary: 'A focused dashboard experience for a secure online platform.',
-    image: '/previews/aurum.png', href: 'https://www.aurumite.com/',
-    number: '04', featured: true,
+    "title": "Havenly Realtors",
+    "category": "Real estate",
+    "group": "Business & community",
+    "summary": "A property discovery experience for homes and apartments, with listing search and useful buying or renting tools.",
+    "image": "/previews/havenly-realtors.jpg",
+    "href": "https://havenlyrealtors.vercel.app/",
+    "number": "04",
+    "featured": true,
+    "caseStudy": {
+      "focus": "Make it straightforward to explore homes and apartments.",
+      "experience": "A property discovery experience with listing search and useful tools for people buying or renting.",
+      "outcome": "Visitors can browse property options and use supporting tools as they consider their next move."
+    }
   },
   {
-    title: 'LFCI Iworoko', category: 'Community & faith', group: 'Business & community',
-    summary: 'A welcoming online home for a growing church community.',
-    image: '/previews/lfciworoko.png', href: 'https://lfciworoko.vercel.app/',
-    number: '05', featured: false,
+    "title": "Itan Clothing",
+    "category": "E-commerce",
+    "group": "Stores & brands",
+    "summary": "A fashion storefront presenting streetwear collections, product discovery and a clear route to shopping.",
+    "image": "/previews/itan-clothing.webp",
+    "href": "https://itan-clothing.vercel.app/",
+    "number": "05",
+    "featured": true
   },
   {
-    title: 'FYPP', category: 'Apparel brand', group: 'Stores & brands',
-    summary: 'A youthful brand site built to make every collection stand out.',
-    image: '/previews/fypp.png', href: 'https://fyppng.vercel.app/',
-    number: '06', featured: false,
+    "title": "Aurum Project Controls",
+    "category": "Project controls platform",
+    "group": "Web apps",
+    "summary": "A project controls platform for estimating, quantity surveying and construction contract workflows.",
+    "image": "/previews/aurum.webp",
+    "href": "https://www.aurumite.com/",
+    "number": "06",
+    "featured": true
   },
   {
-    title: 'SYB Photographers', category: 'Photography', group: 'Creative & media',
-    summary: 'An image-first portfolio that lets the work take the lead.',
-    image: '/previews/sybphotographers.png', href: 'https://sybphotographers.vercel.app/',
-    number: '07', featured: true,
+    "title": "Olumide Adeyemi",
+    "category": "Legal services",
+    "group": "Business & community",
+    "summary": "A professional website for Olumide Adeyemi Chambers.",
+    "image": "/previews/olumideadeyemi.webp",
+    "href": "https://olumideadeyemi.vercel.app/",
+    "number": "07",
+    "featured": false
   },
   {
-    title: 'The Kingdom Channel', category: 'Faith & media', group: 'Creative & media',
-    summary: 'A clear digital platform for a faith and media audience.',
-    image: '/previews/kingdomchannel.png', href: 'https://kingdomchannel.vercel.app/',
-    number: '08', featured: false,
+    "title": "Living Faith Church Iworoko",
+    "category": "Community & faith",
+    "group": "Business & community",
+    "summary": "A church website that helps visitors discover the community, services and ways to connect.",
+    "image": "/previews/lfciworoko.webp",
+    "href": "https://lfciworoko.vercel.app/",
+    "number": "08",
+    "featured": false
   },
+  {
+    "title": "FYPP",
+    "category": "Student community & commerce",
+    "group": "Business & community",
+    "summary": "A final-year student community combining opportunities, graduation photography, custom prints and a clothing store.",
+    "image": "/previews/fypp.webp",
+    "href": "https://fyppng.vercel.app/",
+    "number": "09",
+    "featured": false
+  },
+  {
+    "title": "The Kingdom Channel",
+    "category": "Community & faith",
+    "group": "Business & community",
+    "summary": "A church and community website presenting services, conferences, worship and ways to get involved.",
+    "image": "/previews/kingdomchannel.webp",
+    "href": "https://kingdomchannel.vercel.app/",
+    "number": "10",
+    "featured": false
+  },
+  {
+    "title": "Mikun",
+    "category": "Food & restaurant",
+    "group": "Stores & brands",
+    "summary": "A restaurant website for Mikun in Ado Ekiti, with Nigerian favourites, an online menu and a clear route to ordering.",
+    "image": "/previews/mikun.jpg",
+    "href": "https://mikun2.vercel.app/",
+    "number": "11",
+    "featured": false
+  }
+];
+
+export const archivedProjects = [
+  {
+    "title": "Awesome Commercial World",
+    "category": "Business website"
+  },
+  {
+    "title": "Linking Construction HQ",
+    "category": "Construction website"
+  },
+  {
+    "title": "Item Seven",
+    "category": "Visual design"
+  },
+  {
+    "title": "Arlotech Outreach Intelligence",
+    "category": "Outreach application"
+  },
+  {
+    "title": "TALENTLY",
+    "category": "Job board"
+  },
+  {
+    "title": "Second-hand marketplace crawler",
+    "category": "Marketplace research tool"
+  }
 ];
 
 export const posts = [
@@ -110,6 +217,20 @@ export const posts = [
       'AI tools can help with first drafts, research, and repetitive admin. Used carefully, they give entrepreneurs more time to make decisions and serve customers.',
       'Treat generated copy as a draft. Check every claim, protect private customer information, and keep your own point of view in the finished work.',
       'Start with one routine task and see whether a tool improves it. The best use of AI is practical, measured, and shaped around the people you serve.',
+    ],
+  },
+  {
+    slug: 'website-project-brief-checklist', title: 'What to Prepare Before Starting a Website Project',
+    excerpt: 'A clear brief helps turn a rough idea into a useful website plan. Gather these six details before your first design conversation.',
+    category: 'Web design', date: 'December 11, 2026', readTime: '5 min read',
+    paragraphs: [
+      'You do not need a finished plan to talk with a web designer. A little context about your business, your customers and the change you want the website to make is enough to begin.',
+      'Start by describing the people you want to reach and the main thing you want them to do. That could be requesting a quote, booking an appointment, exploring your work or buying a product.',
+      'List the services, products and questions the site should cover. This helps shape the pages and features around the information customers need.',
+      'Gather the materials you already have: your logo, brand colours, photographs, product details, service descriptions and contact information. Mark anything that still needs to be written or decided.',
+      'Share examples of websites you like and what works for you on them. You can also mention what you would avoid. The reason behind your preference is more useful than a reference alone.',
+      'If you know your budget range or preferred launch date, include it. Both are optional, and neither needs to be exact. They help shape a realistic scope and timeline.',
+      'A useful first brief can fit on one page: who the site is for, what it should help them do, what content you have, and what questions you want to resolve together.'
     ],
   },
 ];

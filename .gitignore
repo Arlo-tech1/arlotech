@@ -2,3 +2,5 @@
 /node_modules/
 /site-build/
 /.chrome-*/
+/deployment/*.zip
+/deployment-*.log

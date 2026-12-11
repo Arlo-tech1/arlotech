@@ -1,4 +1,9 @@
-<FilesMatch "^reviews-store\.php(?:\.tmp)?$">
+Options -Indexes
+<IfModule mod_headers.c>
+  Header always set X-Robots-Tag "noindex, nofollow, nosnippet"
+</IfModule>
+
+<FilesMatch "^(?:config(?:\.example)?\.php(?:\..*)?|reviews-store\.php(?:\.[a-f0-9]+)?(?:\.tmp)?|\.reviews\.lock)$">
   <IfModule mod_authz_core.c>
     Require all denied
   </IfModule>
@@ -8,7 +13,7 @@
   </IfModule>
 </FilesMatch>
 
-<FilesMatch "^(?:\.posts\.lock|\.?posts\.json\.[a-f0-9-]+\.tmp)$">
+<FilesMatch "^(?:posts\.json|\.posts\.lock|\.?posts\.json\.[a-f0-9-]+\.tmp)$">
   <IfModule mod_authz_core.c>
     Require all denied
   </IfModule>
