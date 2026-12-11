@@ -142,7 +142,8 @@ jobs:
               git -C "$repo_dir" fetch --depth=1 origin cpanel-release
               git -C "$repo_dir" reset --hard FETCH_HEAD
             fi
-            tar -cf "$archive" --exclude='./.git' -C "$repo_dir" .
+            # Bundle only public release files, with web-readable modes independent of SSH umask.
+            tar -cf "$archive" --mode='u=rwX,go=rX' --exclude='./.git' -C "$repo_dir" .
             if tar -tf "$archive" | grep -Eq '(^|/)api/(config([.]example)?[.]php|posts[.]json|reviews-store[.]php)$|(^|/)(uploads|[.]well-known|ai-administrator)(/|$)'; then
               echo "Deployment archive contains server-owned data."
               exit 1
@@ -180,7 +181,10 @@ jobs:
             echo "Private predeployment site backup verified; no existing backups deleted."
             # Keep existing public_html permissions while unpacking a site update.
             # In particular, the archived ./ directory must never change the web root to 0700.
-            tar --no-same-owner --no-overwrite-dir -xf "$archive" -C "$site_root"
+            # Backups stay private (0700/0600); only public release extraction uses 022.
+            umask 022
+            tar --no-same-owner --no-same-permissions --no-overwrite-dir -xf "$archive" -C "$site_root"
+            umask 077
             test -s "$site_root/index.html"
             rm -f "$archive"
             # Never delete unrelated public assets during normal deployment.
