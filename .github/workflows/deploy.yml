@@ -130,7 +130,7 @@ jobs:
             site_root="$HOME/public_html"
             test -d "$site_root"
             if [ ! -d "$repo_dir/.git" ]; then
-              git clone --depth=1 --branch cpanel-release https://github.com/ekundayochristopher335711-sudo/arlotech.git "$repo_dir"
+              git clone --depth=1 --branch cpanel-release https://github.com/Arlo-tech1/arlotech.git "$repo_dir"
             else
               git -C "$repo_dir" fetch --depth=1 origin cpanel-release
               git -C "$repo_dir" reset --hard FETCH_HEAD
@@ -146,16 +146,6 @@ jobs:
             fi
             tar --no-same-owner -xf "$archive" -C "$site_root"
             rm -f "$archive"
-            rm -f "$HOME/arlotech-site-deploy.tar.gz"
-            for stale in \
-              logos/christopher.jpg \
-              logos/grandtech.jpg \
-              logos/maya.jpg \
-              assets/hero-team.jpg \
-              previews/auraiq.png \
-              previews/sybphotographers.png \
-              previews/sybphotographers.webp \
-              previews/breadwrapz.png \
-              previews/breadwrapz.svg; do
-              rm -f "$site_root/$stale"
-            done
+            # Keep existing public assets intact until their references and backups are audited.
+            # Do not delete legacy images as a side effect of a normal release.
+
