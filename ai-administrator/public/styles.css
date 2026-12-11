@@ -226,3 +226,31 @@ a { color: inherit; }
 @media (prefers-reduced-motion: reduce) {
   .sidebar { transition: none; }
 }
+
+/* Arlotech visual system: ocean, ink and paper; preserve existing controls and layout. */
+:root {
+  --navy: #101c22;
+  --navy-soft: #1b323d;
+  --gold: #006989;
+  --gold-hover: #00566f;
+  --ink: #14242b;
+  --muted: #52646a;
+  --line: #dce5e8;
+  --page: #f5f7f7;
+  --surface: #ffffff;
+  --ocean: #006989;
+}
+.login-art{background:radial-gradient(circle at 88% 78%, #126d85 0%, transparent 38%),var(--navy)}
+.nav-item.active{background:#006989;color:#fff}
+.nav-item:hover{background:#234552;color:#fff}
+:focus-visible{outline-color:#006989}
+.input:focus,.composer textarea:focus{outline:3px solid #b3dce6;border-color:#006989}
+.prompt-buttons button:hover{border-color:#006989;background:#e9f4f6}
+.topbar{border-bottom-color:var(--line)}
+.surface{box-shadow:0 12px 32px rgba(12,38,45,.045)}
+.login-art h1,.page-intro h1{letter-spacing:-.055em}
+.article-image-status{display:inline-flex;align-items:center;gap:7px;font-size:.78rem;line-height:1.4;border:1px solid var(--line);border-radius:999px;padding:6px 11px;color:var(--muted);background:#f6f9f9}
+.article-image-status.has-image{border-color:#a5d4d9;color:#006989;background:#e8f4f5}
+.blog-manager-note{margin:0 0 18px;padding:14px 17px;border-left:3px solid var(--ocean);background:#eaf3f5;color:#244751;font-size:.91rem;line-height:1.55}
+.admin-article-link{color:#006989;text-decoration:underline;text-underline-offset:3px}
+@media(max-width:760px){.topbar-title{display:inline;font-size:.86rem}.topbar-right .admin-chip{display:none}.blog-manager-note{font-size:.86rem}}
