@@ -65,7 +65,7 @@ function PostCover({ post, priority = false }) {
 }
 
 function PostCard({ post }) {
-  return <article className="blog-card">
+  return <article className={`blog-card${post.cover ? "" : " blog-card-text-only"}`}>
     <a href={getPostUrl(post)} className="blog-card-link">
       {post.cover && <div className="blog-card-image"><PostCover post={post} /></div>}
       <PostMeta post={post} /><h3>{post.title}</h3>{post.excerpt && <p>{post.excerpt}</p>}
@@ -103,7 +103,7 @@ export function BlogPage() {
     <div className="container"><JournalNotice error={error} source={source} refresh={refresh} /></div>
     {loading ? <JournalLoading /> : source === 'unavailable' && !posts.length ? <section className="blog-empty container"><h2>A moment to reconnect.</h2><p>Your articles will be here as soon as the journal is available again.</p><button className="button" type="button" onClick={refresh}>Try again</button></section> : <>
       {isDefault && featured && <section className="blog-feature container" aria-label="Featured article">
-        <a className="blog-feature-link" href={getPostUrl(featured)}>
+        <a className={`blog-feature-link${featured.cover ? "" : " blog-feature-text-only"}`} href={getPostUrl(featured)}>
           {featured.cover && <div className="blog-feature-image"><PostCover post={featured} priority /><span className="blog-feature-label">Featured read</span></div>}
           <div className="blog-feature-copy"><PostMeta post={featured} /><h2>{featured.title}</h2>{featured.introduction && <p>{featured.introduction}</p>}<span className="blog-read-pill">Read the story <BookOpen size={17} aria-hidden="true" /></span></div>
         </a>
