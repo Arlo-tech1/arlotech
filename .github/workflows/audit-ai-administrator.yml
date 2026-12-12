@@ -84,4 +84,14 @@ jobs:
             for node in /opt/cpanel/ea-nodejs22/bin/node /opt/cpanel/ea-nodejs20/bin/node "$HOME/nodevenv/ai-source/ai-administrator/22/bin/node" "$HOME/nodevenv/ai-source/ai-administrator/20/bin/node"; do
               if [ -x "$node" ]; then "$node" --version; echo "Found Node runtime: $node"; fi
             done
+            echo "Tracked local changes under ai-administrator (paths only):"
+            if [ -d "$HOME/ai-source/.git" ]; then
+              git -C "$HOME/ai-source" diff --name-only -- ai-administrator || true
+              git -C "$HOME/ai-source" diff --cached --name-only -- ai-administrator || true
+              echo "Untracked local paths under ai-administrator (paths only):"
+              git -C "$HOME/ai-source" ls-files --others --exclude-standard -- ai-administrator || true
+              echo "Repository configuration:"
+              if git -C "$HOME/ai-source" remote get-url origin >/dev/null 2>&1; then echo "Origin configured"; fi
+              echo "Current branch: $(git -C "$HOME/ai-source" symbolic-ref --short HEAD 2>/dev/null || echo detached)"
+            fi
             echo "Audit completed; no files or services modified."
