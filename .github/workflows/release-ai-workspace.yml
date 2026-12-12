@@ -5,7 +5,7 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/release-ai-workspace.yml'
-      # The verified one-off update also triggers this safe release.
+      # Retry the verified release after an SSH connection timeout.
   workflow_dispatch:
 
 permissions:
