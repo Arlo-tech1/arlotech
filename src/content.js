@@ -232,6 +232,17 @@ export const posts = [
       'If you know your budget range or preferred launch date, include it. Both are optional, and neither needs to be exact. They help shape a realistic scope and timeline.',
       'A useful first brief can fit on one page: who the site is for, what it should help them do, what content you have, and what questions you want to resolve together.'
     ],
+  },,
+  {
+    slug: 'mistakes-to-avoid-launching-online-store',
+    title: 'Common Mistakes to Avoid When Launching an Online Store',
+    excerpt: 'Avoid critical launch mistakes—from payment gateway friction and mobile UX oversights to logistics, inventory and SEO pitfalls.',
+    category: 'E-Commerce', date: 'December 11, 2026', readTime: '4 min read',
+    paragraphs: [
+      'Launching an online store is an exciting milestone. Whether you are moving a physical shop online or starting a new brand, a successful launch takes more than attractive product photography and social media promotion.',
+      'The path to a reliable store is shaped by practical decisions: how customers pay, how the experience works on a phone, how orders are delivered, how stock is tracked and how shoppers discover your products.',
+      'Here are six common mistakes to avoid and the practical steps that help prevent them.'
+    ],
   },
 ];
 
