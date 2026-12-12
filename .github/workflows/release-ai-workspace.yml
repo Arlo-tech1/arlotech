@@ -96,7 +96,11 @@ jobs:
             # Verify that the only host customization matches this known legacy line.
             # Reject any other modification rather than silently replacing it.
             baseline="$stage/base-server.mjs"
-            git -C "$project" show HEAD:ai-administrator/server.mjs > "$baseline"
+            # Compare against the exact successfully deployed release, not the stale
+            # checkout HEAD left behind on the cPanel host.
+            deployed_sha="30b9e8b286f93b235a1bd4532ac15c6ee4b099f7"
+            git -C "$project" cat-file -e "$deployed_sha:ai-administrator/server.mjs"
+            git -C "$project" show "$deployed_sha:ai-administrator/server.mjs" > "$baseline"
             "$node" - "$baseline" "$service/server.mjs" "$stage/ai-administrator/server.mjs" <<'NODE'
             const fs = require('node:fs');
             const [basePath, installedPath, reviewedPath] = process.argv.slice(2);
