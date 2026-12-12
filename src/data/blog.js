@@ -86,6 +86,42 @@ const articles = {
       { id: 'one-page-brief', title: 'Keep the first brief simple', paragraphs: ['A useful first brief can fit on one page: who the site is for, what it should help them do, what content you have and what questions you want to resolve together.', 'Bring what you know and mark what is still undecided. The first conversation can help turn the rough idea into a plan.'] },
     ],
   },
+  'mistakes-to-avoid-launching-online-store': {
+    title: 'Common Mistakes to Avoid When Launching an Online Store',
+    category: 'E-Commerce',
+    introduction: 'Avoid critical launch mistakes—from payment gateway friction and mobile UX oversights to logistics, inventory and SEO pitfalls.',
+    takeaway: 'A dependable online store is built around a smooth customer journey: clear payments, usable mobile pages, honest delivery information, accurate stock and discoverable products.',
+    sections: [
+      { id: 'localized-payments', title: 'Ignoring Localized Payment Gateways and Currency Options', paragraphs: [
+        'Checkout friction can stop a sale at the final step. Choose payment methods around the markets you actually serve. In Nigeria, customers may expect local card payments, bank transfers and USSD through providers such as Paystack or Flutterwave. For international customers, consider the payment methods and currencies they recognise.',
+        'Test the complete payment journey with real devices and supported cards before launch. Make fees, currencies and payment outcomes clear, and provide a helpful recovery path when a transaction fails.'
+      ] },
+      { id: 'mobile-usability', title: 'Prioritizing Aesthetics Over Mobile Usability', paragraphs: [
+        'A store can look impressive on a desktop and still be difficult to use on a phone. Check navigation, product filters, image galleries, cart controls and checkout buttons at common mobile widths.',
+        'Keep tap targets comfortable, forms short, text readable and product images appropriately sized. Test the journey on a real mid-range phone and a slower connection, not only in a desktop preview.'
+      ] },
+      { id: 'logistics-fulfilment', title: 'Neglecting Logistics and Fulfillment Realities', paragraphs: [
+        'A sale is not complete when a customer pays. Before launch, decide who packs orders, which delivery areas you serve, how shipping prices are calculated and how customers receive updates.',
+        'Work with delivery partners who can meet the locations and timelines you advertise. Show shipping costs and realistic delivery windows before checkout so customers are not surprised by extra charges.'
+      ] },
+      { id: 'inventory', title: 'Weak Inventory and Stock Management', paragraphs: [
+        'Selling an item that is already out of stock creates avoidable disappointment and support work. Keep product quantities accurate and make sure stock changes when orders are placed, cancelled or refunded.',
+        'If you sell through more than one channel, choose a process or inventory tool that keeps those channels in sync. Test low-stock and out-of-stock states before the store goes live.'
+      ] },
+      { id: 'seo-discovery', title: 'Overlooking Basic SEO and Discovery Fundamentals', paragraphs: [
+        'A new store does not automatically attract search traffic. Give important category and product pages descriptive titles, useful meta descriptions, readable URLs and meaningful image alt text.',
+        'Make sure search engines can crawl the pages you want discovered, submit a current sitemap and link related products and categories clearly. Paid advertising can support discovery, but it should not replace a useful organic search foundation.'
+      ] },
+      { id: 'returns-refunds', title: 'Complicated Return and Refund Policies', paragraphs: [
+        'Customers want to know what happens if an item arrives damaged, is the wrong size or is not what they expected. A hidden or confusing returns policy can make a first purchase feel risky.',
+        'Publish clear information about eligibility, time limits, condition requirements, refund methods and how to contact support. Make the policy easy to find before customers pay.'
+      ] },
+      { id: 'conclusion', title: 'Conclusion', paragraphs: [
+        'Launching a successful online store requires more than listing products. Plan payments, mobile usability, fulfilment, stock control, search visibility and customer policies before launch, then test the complete buying journey.',
+        'Planning to launch an online store? Arlotech builds e-commerce websites for local and international markets. Get in touch to discuss your project.'
+      ] }
+    ],
+  },
 };
 
 export const blogPosts = posts.map(post => {
