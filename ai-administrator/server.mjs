@@ -308,8 +308,8 @@ export function createServer({
             // Gemini chooses the subject; Wikimedia Commons supplies genuine
             // photographs. Search is non-blocking and never auto-publishes or
             // selects a photo on the user's behalf.
-            const photoQuery = proposal.draft?.photoSearchQuery ||
-              [proposal.draft?.title, proposal.draft?.category].filter(Boolean).join(' ').slice(0, 100);
+            const photoQuery = result.proposal.photoSearchQuery ||
+              [result.proposal.title, result.proposal.category].filter(Boolean).join(' ').slice(0, 100);
             if (photoQuery.length >= 3) {
               try {
                 suggestedImages = await imageSearch(photoQuery);
