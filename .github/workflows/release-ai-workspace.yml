@@ -1,4 +1,4 @@
-name: Release Arlotech AI workspace UI safely
+name: Release Arlotech AI workspace safely
 
 on:
   push:
@@ -24,22 +24,28 @@ jobs:
           node-version: '22'
           cache: npm
           cache-dependency-path: ai-administrator/package-lock.json
-      - name: Verify interface and backend contracts
+      - name: Test complete AI workspace and deployment assets
         run: |
+          set -euo pipefail
           npm ci --prefix ai-administrator
           node --check ai-administrator/public/app.js
           node --check ai-administrator/server.mjs
+          node --check ai-administrator/store.mjs
+          node --check ai-administrator/blog-assistant.mjs
           node --check ai-administrator/startup.cjs
           npm test --prefix ai-administrator
-          grep -q 'AI Workspace' ai-administrator/public/index.html
-          grep -q '20261212-ui2' ai-administrator/public/index.html
+          grep -q 'mobile-button-nav' ai-administrator/public/app.js
+          grep -q 'savedChatsMarkup' ai-administrator/public/app.js
+          grep -q 'createManualProposal' ai-administrator/store.mjs
+          grep -q 'saveMemoryNotes' ai-administrator/store.mjs
+          grep -q '20261212-ui3' ai-administrator/public/index.html
 
-  deploy-ui:
-    needs: verify
+  deploy:
     if: github.ref == 'refs/heads/main'
+    needs: verify
     runs-on: ubuntu-24.04
     steps:
-      - name: Update only verified public UI assets on cPanel
+      - name: Backup, stage, merge local customization, test, deploy and verify
         uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2
         with:
           host: ${{ secrets.CPANEL_SSH_HOST }}
@@ -48,90 +54,125 @@ jobs:
           passphrase: ${{ secrets.CPANEL_SSH_PASSPHRASE }}
           port: 1023
           fingerprint: SHA256:ojV26tOiaJnDnKAc2aPRN9hkIG6UzeGvcs3vzBgUzrc
-          command_timeout: 5m
+          command_timeout: 8m
           script: |
             set -eu
             project="$HOME/ai-source"
             service="$project/ai-administrator"
-            public="$service/public"
             node="$HOME/nodevenv/ai-source/ai-administrator/22/bin/node"
             test -d "$project/.git"
+            test -x "$node"
             test -f "$service/server.mjs"
             test -f "$service/startup.cjs"
-            test -x "$node"
-            test -d "$public"
-            files="index.html styles.css app.js favicon.svg"
+            test -d "$service/node_modules"
+            test -d "$service/tmp"
+            files="server.mjs store.mjs blog-assistant.mjs public/index.html public/styles.css public/app.js public/favicon.svg"
             for name in $files; do
-              test -f "$public/$name"
-              test ! -L "$public/$name"
+              test -f "$service/$name"
+              test ! -L "$service/$name"
             done
-            # Never reset, clean, merge, install packages, or restart the live service.
-            # The application reads these static assets from disk on each request.
+
+            # Verify currently published application and authentication boundary.
             for pair in '/ 200' '/api/session 200' '/api/articles 401'; do
               set -- $pair
-              response=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 15 "https://assistant.arlotech.com.ng$1" || true)
-              if [ "$response" != "$2" ]; then
-                echo "Live service preflight failed on $1: $response"
-                exit 1
-              fi
+              code=$(curl --silent --show-error --max-time 15 --output /dev/null --write-out '%{http_code}' "https://assistant.arlotech.com.ng$1" || true)
+              test "$code" = "$2"
             done
+
             git -C "$project" fetch --no-tags origin "${{ github.sha }}"
             revision=$(git -C "$project" rev-parse FETCH_HEAD)
             test "$revision" = "${{ github.sha }}"
             umask 077
-            stage=$(mktemp -d "$HOME/ai-ui-stage-XXXXXXXX")
-            mkdir -p "$stage/ai-administrator/public"
-            git -C "$project" archive "$revision" ai-administrator/public |
-              tar -x -C "$stage"
+            stage=$(mktemp -d "$HOME/ai-release-stage-XXXXXXXX")
+            git -C "$project" archive "$revision" ai-administrator index.html seo-pages | tar -x -C "$stage"
+            test -f "$stage/ai-administrator/server.mjs"
+            ln -s "$service/node_modules" "$stage/ai-administrator/node_modules"
+
+            # Preserve the cPanel-specific tracked server.mjs addition.
+            # An unmergeable local change blocks release rather than being overwritten.
+            local_patch="$stage/local-server.patch"
+            git -C "$project" diff --binary -- ai-administrator/server.mjs > "$local_patch"
+            if [ -s "$local_patch" ]; then
+              ( cd "$stage" && git apply --check "$local_patch" && git apply "$local_patch" )
+              echo "Preserved the server-specific local customization."
+            fi
+            "$node" --check "$stage/ai-administrator/server.mjs"
+            "$node" --check "$stage/ai-administrator/store.mjs"
+            "$node" --check "$stage/ai-administrator/blog-assistant.mjs"
             "$node" --check "$stage/ai-administrator/public/app.js"
-            grep -q 'AI Workspace' "$stage/ai-administrator/public/index.html"
-            grep -q '20261212-ui2' "$stage/ai-administrator/public/index.html"
-            for name in $files; do
-              test -s "$stage/ai-administrator/public/$name"
-            done
-            backup_dir="$HOME/ai-ui-private-backups"
-            mkdir -p "$backup_dir"
-            chmod 700 "$backup_dir"
-            backup=$(mktemp -d "$backup_dir/ui-before-XXXXXXXX")
+            ( cd "$stage/ai-administrator" && "$node" --test )
+            grep -q '20261212-ui3' "$stage/ai-administrator/public/index.html"
+            echo "Server-side staging and tests passed."
+
+            # Back up only the files to be replaced, never private chat data or env.
+            backup_base="$HOME/ai-service-private-backups"
+            mkdir -p "$backup_base"
+            chmod 700 "$backup_base"
+            backup=$(mktemp -d "$backup_base/ai-before-XXXXXXXX")
             chmod 700 "$backup"
             for name in $files; do
-              cp "$public/$name" "$backup/$name"
+              mkdir -p "$backup/$(dirname "$name")"
+              cp "$service/$name" "$backup/$name"
               chmod 600 "$backup/$name"
-              test -s "$backup/$name"
             done
-            echo "Private UI backup created and verified."
-            released=no
-            restore_on_error() {
-              code=$?
+            echo "Private backup of the previous application verified."
+
+            changed=no
+            rollback_if_needed() {
+              result=$?
               trap - EXIT
-              if [ "$code" -ne 0 ] && [ "$released" = yes ]; then
-                echo "Health check failed. Restoring the previous four UI assets."
+              if [ "$result" -ne 0 ] && [ "$changed" = yes ]; then
+                echo "Release health check failed. Restoring previous application files."
                 for name in $files; do
-                  cp "$backup/$name" "$public/$name"
-                  chmod 644 "$public/$name"
+                  cp "$backup/$name" "$service/$name"
+                  chmod 644 "$service/$name"
                 done
+                touch "$service/tmp/restart.txt"
               fi
-              exit "$code"
+              exit "$result"
             }
-            trap restore_on_error EXIT
-            released=yes
+            trap rollback_if_needed EXIT
+            changed=yes
             for name in $files; do
-              temp=$(mktemp "$public/.ai-ui-$name-XXXXXXXX")
-              cat "$stage/ai-administrator/public/$name" > "$temp"
+              source="$stage/ai-administrator/$name"
+              target="$service/$name"
+              temp=$(mktemp "$(dirname "$target")/.ai-release-XXXXXXXX")
+              cat "$source" > "$temp"
               chmod 644 "$temp"
-              mv -f "$temp" "$public/$name"
-              test -s "$public/$name"
+              mv -f "$temp" "$target"
             done
-            # Compare served files to the exact Git revision; distinct query busts caches.
-            for name in $files; do
+            touch "$service/tmp/restart.txt"
+            echo "Passenger restart requested."
+
+            healthy=no
+            attempt=0
+            while [ "$attempt" -lt 25 ]; do
+              attempt=$((attempt+1))
+              home_status=$(curl --silent --max-time 8 -o /dev/null -w '%{http_code}' https://assistant.arlotech.com.ng/ || true)
+              session_status=$(curl --silent --max-time 8 -o /dev/null -w '%{http_code}' https://assistant.arlotech.com.ng/api/session || true)
+              auth_status=$(curl --silent --max-time 8 -o /dev/null -w '%{http_code}' https://assistant.arlotech.com.ng/api/articles || true)
+              if [ "$home_status" = 200 ] && [ "$session_status" = 200 ] && [ "$auth_status" = 401 ]; then
+                healthy=yes
+                break
+              fi
+              sleep 2
+            done
+            test "$healthy" = yes
+
+            # Compare every published asset to the staged, tested revision.
+            for name in index.html styles.css app.js favicon.svg; do
               expected=$(sha256sum "$stage/ai-administrator/public/$name" | awk '{print $1}')
               actual=$(curl -fsSL --max-time 20 -H 'Cache-Control: no-cache' "https://assistant.arlotech.com.ng/$name?release=${{ github.sha }}" | sha256sum | awk '{print $1}')
-              echo "$name hash match: $(test "$expected" = "$actual" && echo yes || echo no)"
               test "$expected" = "$actual"
+              echo "Verified live UI asset: $name"
             done
-            for pair in '/ 200' '/api/session 200' '/api/articles 401'; do
-              set -- $pair
-              response=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 15 "https://assistant.arlotech.com.ng$1" || true)
-              test "$response" = "$2"
+            for name in server.mjs store.mjs blog-assistant.mjs; do
+              cmp "$stage/ai-administrator/$name" "$service/$name"
+              echo "Verified installed service module: $name"
             done
-            echo "AI workspace UI release verified; backend, passwords and data untouched."
+            # Confirm private routes remain authentication protected.
+            for route in conversations memory manual-proposals; do
+              status=$(curl --silent --max-time 8 --output /dev/null --write-out '%{http_code}' "https://assistant.arlotech.com.ng/api/$route" || true)
+              test "$status" = 401
+            done
+            echo "AI Workspace release verified; no secrets, posts, private AI state or uploads replaced."
