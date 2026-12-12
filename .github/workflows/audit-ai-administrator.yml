@@ -1,0 +1,64 @@
+name: Audit Arlotech assistant installation safely
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/audit-ai-administrator.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit-ai-service:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Read-only service and deployment inspection
+        uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2
+        with:
+          host: ${{ secrets.CPANEL_SSH_HOST }}
+          username: ${{ secrets.CPANEL_SSH_USERNAME }}
+          key: ${{ secrets.CPANEL_SSH_KEY }}
+          passphrase: ${{ secrets.CPANEL_SSH_PASSPHRASE }}
+          port: 1023
+          fingerprint: SHA256:ojV26tOiaJnDnKAc2aPRN9hkIG6UzeGvcs3vzBgUzrc
+          command_timeout: 3m
+          script: |
+            set -eu
+            echo "AI administrator installation audit (read only)"
+            echo "Node available: $(command -v node 2>/dev/null || echo no)"
+            if command -v node >/dev/null 2>&1; then node --version; fi
+            echo "Public site directory present: $(test -d "$HOME/public_html" && echo yes || echo no)"
+            if command -v curl >/dev/null 2>&1; then
+              for path in / /app.js /styles.css /api/session /api/articles; do
+                code=$(curl --silent --show-error --max-time 16 --output /dev/null --write-out '%{http_code}' "https://assistant.arlotech.com.ng$path" || true)
+                echo "Assistant GET $path => ${code:-unavailable}"
+              done
+            fi
+            if command -v sha256sum >/dev/null 2>&1 && command -v curl >/dev/null 2>&1; then
+              echo "Live app.js SHA256:"
+              curl -fsSL --max-time 20 https://assistant.arlotech.com.ng/app.js | sha256sum || true
+              echo "Live styles.css SHA256:"
+              curl -fsSL --max-time 20 https://assistant.arlotech.com.ng/styles.css | sha256sum || true
+            fi
+            echo "Candidate service installations (no secrets displayed):"
+            find "$HOME" -maxdepth 6 -type f -name startup.cjs ! -path '*/node_modules/*' -print 2>/dev/null |
+              while IFS= read -r startup; do
+                case "$startup" in
+                  */ai-administrator/startup.cjs|*/arlotech-ai*/startup.cjs|*/assistant*/startup.cjs)
+                    dir=${startup%/startup.cjs}
+                    echo "Service candidate: $dir"
+                    test -f "$dir/server.mjs" && echo " server: present" || true
+                    test -d "$dir/public" && echo " public: present" || true
+                    if [ -f "$dir/public/app.js" ]; then sha256sum "$dir/public/app.js"; fi
+                    if [ -f "$dir/public/styles.css" ]; then sha256sum "$dir/public/styles.css"; fi
+                    if [ -f "$dir/package.json" ]; then echo " package manifest: present"; fi
+                    if [ -d "$dir/data" ]; then echo " private data directory: present"; fi
+                    if [ -f "$dir/.env" ]; then echo " private env file: present"; fi
+                    ;;
+                esac
+              done
+            echo "Passenger restart marker availability:"
+            find "$HOME" -maxdepth 5 -type d -name tmp ! -path '*/node_modules/*' -print 2>/dev/null | head -n 15 || true
+            echo "Audit completed; no files or services modified."
