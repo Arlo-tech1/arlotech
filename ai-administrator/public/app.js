@@ -513,6 +513,8 @@ async function uploadManualPhoto(form) {
   const id = form.dataset.proposalId;
   const provider = form.elements.provider.value;
   const url = form.elements.source.value.trim();
+  const creator = form.elements.creator.value.trim();
+  const alt = form.elements.alt.value.trim();
   if (url) {
     let parsed;
     try { parsed = new URL(url); } catch { parsed = null; }
@@ -535,8 +537,8 @@ async function uploadManualPhoto(form) {
         'Content-Type': file.type,
         'X-Photo-Provider': encodeURIComponent(provider),
         'X-Photo-Source': encodeURIComponent(url),
-        'X-Photo-Creator': encodeURIComponent(form.elements.creator.value.trim()),
-        'X-Photo-Alt': encodeURIComponent(form.elements.alt.value.trim())
+        'X-Photo-Creator': encodeURIComponent(creator),
+        'X-Photo-Alt': encodeURIComponent(alt)
       },
       body: file
     });
