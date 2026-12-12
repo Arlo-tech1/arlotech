@@ -25,6 +25,15 @@ async function testServer(t, { provider, diagnose } = {}) {
   const proposals = [];
   const conversations = new Map();
   const store = {
+    sessions: new Map(),
+    memoryNotes: '',
+    async saveSession(token, session) { this.sessions.set(token, session); },
+    async getSession(token) { return this.sessions.get(token) ?? null; },
+    async revokeSession(token) { this.sessions.delete(token); },
+    async listConversations() { return [...conversations.entries()].map(([id,messages]) => ({id,title:messages[0]?.text||'Conversation',messageCount:messages.length})); },
+    async getMemoryNotes() { return this.memoryNotes; },
+    async saveMemoryNotes(notes) { this.memoryNotes = notes; return notes; },
+    async createManualProposal(draft) { const record={id:randomUUID(),status:'pending',operation:draft.operation,slug:draft.slug,draft};proposals.push(record);return record; },
     async getArticles() { return posts; },
     async listProposals() { return proposals; },
     async listActivity() { return []; },
@@ -181,4 +190,45 @@ test('returns a safe Gemini failure with a request ID while hiding unexpected fa
   const unexpected = await post('/api/chat', { message: 'Hello again' }, { headers });
   assert.equal(unexpected.status, 500);
   assert.equal((await unexpected.json()).error, 'The request could not be completed.');
+});
+
+test('session survives a fresh server instance sharing the persistent store', async t => {
+  const app = await testServer(t);
+  const login = await app.post('/api/login', { password });
+  assert.equal(login.status, 200);
+  const cookie = login.headers.get('set-cookie').split(';')[0];
+  const first = await fetch(app.origin + '/api/session', { headers: { Cookie: cookie } });
+  assert.equal((await first.json()).authenticated, true);
+  const appAfterRestart = await testServer(t);
+  appAfterRestart.store.sessions = app.store.sessions;
+  const second = await fetch(appAfterRestart.origin + '/api/session', { headers: { Cookie: cookie } });
+  assert.equal((await second.json()).authenticated, true);
+});
+
+test('saved chat list, memory notes, and manual blog drafts require signed-in access', async t => {
+  const app = await testServer(t);
+  assert.equal((await fetch(app.origin + '/api/conversations')).status, 401);
+  assert.equal((await app.post('/api/memory',{notes:'private'})).status, 401);
+  assert.equal((await app.post('/api/manual-proposals',{title:'test'})).status, 401);
+  const login = await app.post('/api/login', { password });
+  const cookie = login.headers.get('set-cookie').split(';')[0];
+  const { csrfToken } = await login.json();
+  const headers = { Cookie: cookie, 'X-CSRF-Token': csrfToken };
+  const conversations = await fetch(app.origin + '/api/conversations', { headers: { Cookie: cookie } });
+  assert.equal(conversations.status, 200);
+  assert.deepEqual(await conversations.json(), []);
+  const memory = await app.post('/api/memory', { notes: 'Use simple writing with verified facts.' }, { headers });
+  assert.equal(memory.status, 200);
+  assert.deepEqual(await memory.json(), { notes: 'Use simple writing with verified facts.' });
+  const restored = await fetch(app.origin + '/api/memory', { headers: { Cookie: cookie } });
+  assert.equal((await restored.json()).notes, 'Use simple writing with verified facts.');
+  const unauthorized = await app.post('/api/manual-proposals', { operation: 'edit' }, { headers: { Cookie: cookie } });
+  assert.equal(unauthorized.status, 403);
+  const draft = {
+    operation: 'create', slug: 'private-test-draft', title: 'Private test draft',
+    excerpt: 'A short article', category: 'Web Design', content: ['First paragraph.']
+  };
+  const created = await app.post('/api/manual-proposals', draft, { headers });
+  assert.equal(created.status, 201);
+  assert.equal((await created.json()).status, 'pending');
 });
