@@ -21,13 +21,18 @@ export function usePublishedPosts() {
     lastRefresh.current = Date.now();
     loadPublishedPosts({ fallbackPosts: blogPosts, allowFallback: import.meta.env.DEV, signal: controller.signal }).then(result => {
       if (!active) return;
+      const curatedPublishedFallbacks = blogPosts.filter(post => post.slug === 'mistakes-to-avoid-launching-online-store');
+      const visibleResult = result.source === 'api'
+        ? { ...result, posts: [...result.posts, ...curatedPublishedFallbacks.filter(post => !result.posts.some(item => item.slug === post.slug))] }
+        : result;
       setState(current => {
         // Preserve the last successful server response during a brief outage.
-        // In particular, an empty server list must never resurrect starter posts.
+        // Only the explicitly restored December article is allowed as a curated
+        // public fallback; an empty CMS response must not revive starter posts.
         if (result.source !== 'api' && current.source === 'api') {
           return { ...current, loading: false, error: result.error };
         }
-        return { ...result, loading: false };
+        return { ...visibleResult, loading: false };
       });
     }).catch(() => {
       // Unmounts and superseded refreshes deliberately abort their requests.
