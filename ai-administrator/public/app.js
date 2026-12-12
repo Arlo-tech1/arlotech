@@ -44,6 +44,9 @@ const state = {
   selectedProposalId: null,
   selectedArticleSlug: null,
   showFullDraft: false,
+  imageSearchResults: [],
+  imageSearchBusy: false,
+  imageSearchError: '',
   busy: false,
   menuOpen: false,
   notice: null
@@ -204,12 +207,58 @@ function conversationMarkup() {
   return state.messages.map(message => `<div class="message ${message.role === 'user' ? 'user' : 'assistant'}"><div class="avatar" aria-hidden="true">${message.role === 'user' ? 'A' : '✦'}</div><div class="bubble">${escapeHtml(message.text)}</div></div>`).join('');
 }
 
+
+function articleCopyText(draft) {
+  const content = draft?.content;
+  let body = Array.isArray(content) ? content.join('\n\n') : String(content || '');
+  body = body.replace(/<\/(?:p|h[1-6]|li|div)>/gi, '\n\n').replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '');
+  const textarea = document.createElement('textarea');
+  textarea.innerHTML = body;
+  return [String(draft?.title || '').trim(), textarea.value.replace(/\n{3,}/g, '\n\n').trim()].filter(Boolean).join('\n\n');
+}
+
+function safeDraftPreview(content) {
+  if (Array.isArray(content)) return content.map(item => '<p>' + escapeHtml(item) + '</p>').join('');
+  const raw = String(content || '');
+  const allowed = escapeHtml(raw).replace(/&lt;(\/?)(h2|h3|p|br)\s*\/?&gt;/gi, (_, slash, tag) => {
+    return '<' + slash + tag.toLowerCase() + '>';
+  });
+  const stack = [];
+  for (const match of allowed.matchAll(/<\/?(?:h2|h3|p)>/gi)) {
+    const tag = match[0];
+    const name = tag.replace(/[</>]/g, '').toLowerCase();
+    if (tag.startsWith('</')) {
+      if (stack.pop() !== name) return '<p>' + escapeHtml(raw) + '</p>';
+    } else {
+      if (stack.length) return '<p>' + escapeHtml(raw) + '</p>';
+      stack.push(name);
+    }
+  }
+  return stack.length ? '<p>' + escapeHtml(raw) + '</p>' : allowed;
+}
+
+function draftCoverMarkup(proposal) {
+  const selected = proposal.draft?.image;
+  const credit = proposal.draft?.imageCredit || '';
+  const id = escapeHtml(proposal.id);
+  let html = '<section class="draft-photo-tool"><h3>Real cover photos</h3><p class="small-note">Search Wikimedia Commons photographs. No AI image generation. Check the licence and creator before choosing a photo.</p>';
+  if (selected) {
+    html += '<div class="selected-photo"><img loading="lazy" src="' + escapeHtml(selected) + '" alt="' + escapeHtml(proposal.draft?.imageAlt || 'Article cover') + '"><p>' + escapeHtml(credit) + ' · ' + escapeHtml(proposal.draft?.imageLicense || '') + '</p><a target="_blank" rel="noopener noreferrer" href="' + escapeHtml(proposal.draft?.imageSource || '') + '">Photo source</a><button type="button" class="btn btn-secondary" data-cover-remove="' + id + '">Remove cover</button></div>';
+  }
+  html += '<form id="photo-search-form" class="photo-search"><label for="photo-search-query">Search existing photos</label><input id="photo-search-query" name="query" required minlength="3" maxlength="100" value="' + escapeHtml(proposal.draft?.title || '') + '"><button class="btn btn-secondary" type="submit" ' + (state.imageSearchBusy ? 'disabled' : '') + '>Find photos</button></form>';
+  if (state.imageSearchError) html += '<p class="notice error">' + escapeHtml(state.imageSearchError) + '</p>';
+  if (state.imageSearchResults.length) {
+    html += '<div class="photo-results">' + state.imageSearchResults.map(photo => '<article class="photo-option"><img loading="lazy" src="' + escapeHtml(photo.thumbnail) + '" alt="' + escapeHtml(photo.alt) + '"><p>' + escapeHtml(photo.title) + '</p><small>' + escapeHtml(photo.creator) + ' · ' + escapeHtml(photo.license) + '</small><a target="_blank" rel="noopener noreferrer" href="' + escapeHtml(photo.sourceUrl) + '">Source and licence</a><button class="btn btn-primary" type="button" data-cover-id="' + id + '" data-cover-file="' + escapeHtml(photo.fileTitle) + '">Select photo</button></article>').join('') + '</div>';
+  }
+  return html + '</section>';
+}
+
 function draftMarkup(proposal) {
   const draft = proposal.draft || proposal.article || proposal;
-  const paragraphs = Array.isArray(draft.content) ? draft.content : typeof draft.content === 'string' ? [draft.content] : [];
   return `<p class="panel-subtitle">Read the complete article before choosing an action. ${proposal.operation === 'create' ? 'New articles without an uploaded cover publish as text-only posts.' : 'Editing an existing article preserves its current cover unless changed in the main CMS.'}</p><dl class="draft-card"><dt>Title</dt><dd class="draft-title">${escapeHtml(draft.title)}</dd><dt>Excerpt</dt><dd>${escapeHtml(draft.excerpt || 'No excerpt provided')}</dd><dt>Category</dt><dd>${escapeHtml(draft.category || 'Uncategorized')}</dd><dt>Change</dt><dd>${proposal.operation === 'edit' ? 'Update an existing article' : 'Create a new article'}</dd></dl>
-    <button class="btn-link" type="button" data-action="toggle-content">${state.showFullDraft ? 'Hide article' : 'Read full article'}</button>
-    ${state.showFullDraft ? `<div class="article-body"><h3>Article content</h3>${paragraphs.map(paragraph => `<p>${escapeHtml(paragraph)}</p>`).join('') || '<p>No article body available.</p>'}</div>` : ''}
+    <div class="draft-tools"><button class="btn btn-secondary" type="button" data-action="copy-draft" data-copy-id="${escapeHtml(proposal.id)}">Copy post</button><button class="btn-link" type="button" data-action="toggle-content">${state.showFullDraft ? 'Hide article' : 'Read full article'}</button></div>
+    ${state.showFullDraft ? `<div class="article-body"><h3>Article content</h3>${safeDraftPreview(draft.content) || '<p>No article body available.</p>'}</div>` : ''}
+    ${draftCoverMarkup(proposal)}
     <div class="panel-actions"><button class="btn btn-primary" type="button" data-confirm="approve" data-id="${escapeHtml(proposal.id)}">Approve &amp; publish</button><button class="btn btn-secondary" type="button" data-confirm="reject" data-id="${escapeHtml(proposal.id)}">Reject draft</button></div>`;
 }
 
