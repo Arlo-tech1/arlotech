@@ -5,6 +5,11 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/verify-ai-release.yml'
+      - 'ai-administrator/server.mjs'
+      - 'ai-administrator/store.mjs'
+      - 'ai-administrator/blog-assistant.mjs'
+      - 'ai-administrator/public/**'
+      - 'ai-administrator/*.test.mjs'
   workflow_dispatch:
 
 permissions:
@@ -27,10 +32,15 @@ jobs:
       - name: Check UI code and HTML
         run: |
           node --check ai-administrator/public/app.js
+          node --check ai-administrator/store.mjs
+          node --check ai-administrator/blog-assistant.mjs
           node --check ai-administrator/server.mjs
           node --check ai-administrator/startup.cjs
           grep -q 'AI Workspace' ai-administrator/public/index.html
           grep -q 'toolkitMarkup' ai-administrator/public/app.js
+          grep -q 'savedChatsMarkup' ai-administrator/public/app.js
+          grep -q 'mobile-button-nav' ai-administrator/public/styles.css
+          grep -q '20261212-ui3' ai-administrator/public/index.html
       - name: Exercise AI administrator tests
         run: npm test --prefix ai-administrator
 
