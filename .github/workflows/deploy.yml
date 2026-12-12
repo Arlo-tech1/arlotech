@@ -42,6 +42,9 @@ jobs:
       - name: Test website, PHP API and administrator
         run: npm test
 
+      - name: Verify deployed public pages and dynamic blog SEO
+        run: npm run deploy:verify-live
+
       - name: Check PHP syntax
         run: |
           php -l api/posts.php
