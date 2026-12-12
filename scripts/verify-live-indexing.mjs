@@ -33,7 +33,7 @@ const xml = await sitemap.text();
 assert.doesNotMatch(xml, /<loc>[^<]*\/(?:admin|reviews|api|seo-pages)(?:[\/<])/);
 assert.match(await (await get('/robots.txt')).text(), /Sitemap: https:\/\/arlotech\.com\.ng\/sitemap\.xml/);
 // Audit every current sitemap URL, not just a sample. No production writes.
-const discovered = [...xml.matchAll(/<loc>(https:\\/\\/arlotech\\.com\\.ng\\/[^<]*)<\\/loc>/g)].map(match => match[1]);
+const discovered = xml.split('<loc>').slice(1).map(part => part.split('</loc>')[0]).filter(url => url.startsWith(base + '/'));
 assert.ok(discovered.length >= 10, 'Expected current production sitemap URLs');
 const failures = [];
 for (const url of discovered) {
