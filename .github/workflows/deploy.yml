@@ -52,7 +52,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          sed -n '/^          script: |$/,$p' .github/workflows/deploy.yml | tail -n +2 | sed 's/^            //' | bash -n
+          sed -n '/^          script: |$/,/^  live_verify:/p' .github/workflows/deploy.yml | sed '$d' | tail -n +2 | sed 's/^            //' | bash -n
 
       - name: Verify deployment bundle excludes server data
         shell: bash
