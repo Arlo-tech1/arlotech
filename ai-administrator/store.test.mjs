@@ -141,3 +141,59 @@ test('usage totals persist and count each assistant response once', async t => {
   await reopened.rejectProposal(proposal.id);
   assert.deepEqual(await reopened.getUsage(), { totalTokens: 40, trackedResponses: 2 });
 });
+
+
+test('conversation history is listed and can resume from a separate store instance', async t => {
+  const { store, postsFile, dataDir } = await fixture(t);
+  const id = '85f82a41-1a7f-4c77-a934-6a5ef9d89fd3';
+  await store.appendConversation(id, [
+    { role: 'user', text: 'Remember my portfolio launch plan' },
+    { role: 'assistant', text: 'We were reviewing the hero and portfolio.' }
+  ]);
+  const second = createStore({ postsFile, dataDir });
+  const chats = await second.listConversations();
+  assert.equal(chats[0].id, id);
+  assert.match(chats[0].title, /portfolio launch/);
+  await second.appendConversation(id, [
+    { role: 'user', text: 'Continue from the hero review' },
+    { role: 'assistant', text: 'The next step is mobile layout checks.' }
+  ]);
+  const resumed = await store.getConversation(id);
+  assert.deepEqual(resumed.map(item => item.role), ['user', 'assistant', 'user', 'assistant']);
+});
+
+test('session tokens persist as hashes and are removed on logout', async t => {
+  const { store, postsFile, dataDir } = await fixture(t);
+  const token = 'test_token_' + 'X'.repeat(38);
+  const session = { csrfToken: 'test-csrf-1', expiresAt: Date.now() + 60_000 };
+  await store.saveSession(token, session);
+  const reopened = createStore({ postsFile, dataDir });
+  assert.equal((await reopened.getSession(token)).csrfToken, session.csrfToken);
+  const persisted = await readFile(path.join(dataDir, 'state.json'), 'utf8');
+  assert.equal(persisted.includes(token), false);
+  await reopened.revokeSession(token);
+  assert.equal(await store.getSession(token), null);
+});
+
+test('memory notes persist and manual blog edits await explicit approval', async t => {
+  const { store, postsFile, dataDir } = await fixture(t);
+  await store.saveMemoryNotes('Use clear paragraphs; do not invent figures or add markdown stars.');
+  const second = createStore({ postsFile, dataDir });
+  assert.equal(await second.getMemoryNotes(), 'Use clear paragraphs; do not invent figures or add markdown stars.');
+  await assert.rejects(second.saveMemoryNotes('x'.repeat(4001)), error => error.status === 400);
+  const record = await second.createManualProposal({
+    operation: 'edit',
+    slug: existing.slug,
+    title: 'Revised introduction to web design',
+    excerpt: 'A new, clear excerpt for the same article',
+    category: 'Design',
+    content: ['The first clean paragraph.', 'A second paragraph without odd symbols.']
+  });
+  assert.equal(record.status, 'pending');
+  assert.equal((await store.getArticles())[0].title, existing.title);
+  await second.approveProposal(record.id);
+  const article = (await store.getArticles())[0];
+  assert.equal(article.title, 'Revised introduction to web design');
+  assert.equal(article.image, existing.image);
+  assert.equal(article.date, existing.date);
+});
