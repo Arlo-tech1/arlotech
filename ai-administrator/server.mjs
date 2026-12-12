@@ -296,6 +296,7 @@ export function createServer({
             memoryNotes: typeof store.getMemoryNotes === 'function' ? await store.getMemoryNotes() : ''
           });
           let proposal = null;
+          let suggestedImages = [];
           if (result.proposal) {
             proposal = await store.createProposal({
               proposal: result.proposal,
@@ -304,13 +305,25 @@ export function createServer({
               tokens: result.tokens,
               conversationId
             });
+            // Gemini chooses the subject; Wikimedia Commons supplies genuine
+            // photographs. Search is non-blocking and never auto-publishes or
+            // selects a photo on the user's behalf.
+            const photoQuery = proposal.draft?.photoSearchQuery ||
+              [proposal.draft?.title, proposal.draft?.category].filter(Boolean).join(' ').slice(0, 100);
+            if (photoQuery.length >= 3) {
+              try {
+                suggestedImages = await imageSearch(photoQuery);
+              } catch {
+                // Photo search outages must not lose an otherwise valid draft.
+              }
+            }
           } else {
             await store.appendConversation(conversationId, [
               { role: 'user', text: message },
               { role: 'assistant', text: result.message, tokens: result.tokens }
             ]);
           }
-          sendJson(res, 200, { conversationId, message: result.message, proposal, tokens: result.tokens });
+          sendJson(res, 200, { conversationId, message: result.message, proposal, suggestedImages, tokens: result.tokens });
           return;
         }
         const proposalMatch = /^\/api\/proposals\/([a-f0-9-]{36})\/(approve|reject|rollback)$/.exec(pathname);
