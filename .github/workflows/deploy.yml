@@ -42,8 +42,6 @@ jobs:
       - name: Test website, PHP API and administrator
         run: npm test
 
-      - name: Verify deployed public pages and dynamic blog SEO
-        run: npm run deploy:verify-live
 
       - name: Check PHP syntax
         run: |
@@ -212,3 +210,6 @@ jobs:
             test -s "$site_root/index.html"
             rm -f "$archive"
             # Never delete unrelated public assets during normal deployment.
+
+      - name: Verify deployed public pages and dynamic blog SEO
+        run: npm run deploy:verify-live
