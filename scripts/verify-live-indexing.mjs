@@ -32,4 +32,18 @@ assert.equal(sitemap.status, 200);
 const xml = await sitemap.text();
 assert.doesNotMatch(xml, /<loc>[^<]*\/(?:admin|reviews|api|seo-pages)(?:[\/<])/);
 assert.match(await (await get('/robots.txt')).text(), /Sitemap: https:\/\/arlotech\.com\.ng\/sitemap\.xml/);
+// SEO publication checks: sitemap entries must resolve to actual indexable HTML.
+const discovered = [...xml.matchAll(/<loc>(https:\/\/arlotech\.com\.ng\/blog\/[^<]+)<\/loc>/g)].map(match => match[1]);
+for (const articleUrl of discovered.slice(0, 3)) {
+  const pathname = new URL(articleUrl).pathname;
+  const page = await get(pathname);
+  assert.equal(page.status, 200, pathname + ' must return 200');
+  const markup = await page.text();
+  assert.match(markup, /<meta name="robots" content="index,follow"/);
+  assert.ok(markup.includes('rel="canonical" href="' + articleUrl + '"'), 'Article canonical must match sitemap');
+  assert.match(markup, /"@type":"BlogPosting"|\\"@type\\":\\"BlogPosting\\"|\s*"@type"\s*:\s*"BlogPosting"/);
+}
+const blogIndex = await get('/blog');
+assert.equal(blogIndex.status, 200);
+assert.match(await blogIndex.text(), /href="\/blog\//);
 console.log('Live indexing checks passed: public homepage, favicons, canonical redirects, noindex pages, blocked private files and real 404 responses.');
