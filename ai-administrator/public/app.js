@@ -255,7 +255,10 @@ function draftCoverMarkup(proposal) {
   const id = escapeHtml(proposal.id);
   let html = '<section class="draft-photo-tool"><h3>Real cover photos</h3><p class="small-note">Browse genuine Pexels and Pixabay photographs. Edit the keywords and check each photo’s source and license before choosing.</p>';
   if (selected) {
-    html += '<div class="selected-photo"><img loading="lazy" src="' + escapeHtml(selected) + '" alt="' + escapeHtml(proposal.draft?.imageAlt || 'Article cover') + '"><p>' + escapeHtml(credit) + ' · ' + escapeHtml(proposal.draft?.imageLicense || '') + '</p><a target="_blank" rel="noopener noreferrer" href="' + escapeHtml(proposal.draft?.imageSource || '') + '">Photo source</a><button type="button" class="btn btn-secondary" data-cover-remove="' + id + '">Remove cover</button></div>';
+    const sourceLink = proposal.draft?.imageSource
+      ? '<a target="_blank" rel="noopener noreferrer" href="' + escapeHtml(proposal.draft.imageSource) + '">Photo source</a>'
+      : '<small>Original photo page not supplied</small>';
+    html += '<div class="selected-photo"><img loading="lazy" src="' + escapeHtml(selected) + '" alt="' + escapeHtml(proposal.draft?.imageAlt || 'Article cover') + '"><p>' + escapeHtml(credit) + ' · ' + escapeHtml(proposal.draft?.imageLicense || '') + '</p>' + sourceLink + '<button type="button" class="btn btn-secondary" data-cover-remove="' + id + '">Remove cover</button></div>';
   }
   html += '<p class="small-note">No API key needed: search Pexels or Pixabay on their websites, download the photograph, and attach it to this draft. The cover stays unpublished until you approve the article.</p>';
   html += '<div class="manual-photo-links"><a class="btn btn-secondary" target="_blank" rel="noopener noreferrer" href="https://www.pexels.com/search/' + encodeURIComponent(editablePhotoQuery(proposal).trim() || 'business technology') + '/">Browse Pexels</a><a class="btn btn-secondary" target="_blank" rel="noopener noreferrer" href="https://pixabay.com/images/search/' + encodeURIComponent(editablePhotoQuery(proposal).trim() || 'business technology') + '/">Browse Pixabay</a></div>';
