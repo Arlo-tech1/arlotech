@@ -253,7 +253,7 @@ function draftCoverMarkup(proposal) {
   const selected = proposal.draft?.image;
   const credit = proposal.draft?.imageCredit || '';
   const id = escapeHtml(proposal.id);
-  let html = '<section class="draft-photo-tool"><h3>Real cover photos</h3><p class="small-note">Search Wikimedia Commons photographs. No AI image generation. Check the licence and creator before choosing a photo.</p>';
+  let html = '<section class="draft-photo-tool"><h3>Real cover photos</h3><p class="small-note">Browse genuine Pexels and Pixabay photographs. Edit the keywords and check each photo’s source and license before choosing.</p>';
   if (selected) {
     html += '<div class="selected-photo"><img loading="lazy" src="' + escapeHtml(selected) + '" alt="' + escapeHtml(proposal.draft?.imageAlt || 'Article cover') + '"><p>' + escapeHtml(credit) + ' · ' + escapeHtml(proposal.draft?.imageLicense || '') + '</p><a target="_blank" rel="noopener noreferrer" href="' + escapeHtml(proposal.draft?.imageSource || '') + '">Photo source</a><button type="button" class="btn btn-secondary" data-cover-remove="' + id + '">Remove cover</button></div>';
   }
