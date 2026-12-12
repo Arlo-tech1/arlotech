@@ -124,6 +124,15 @@ jobs:
               installedHasResponseHeader:live.join('\n').includes("res.setHeader('X-Request-ID', requestId)"),
               installedHasErrorCode:live.join('\n').includes('error.code')
             };
+            const safeDiagnostic=/^\s*console\.(?:error|warn|log)\s*\(/.test(added);
+            const commentsOnly=/^\s*\/\//.test(added);
+            const mentionsErrorName=/\berror\b/.test(added);
+            const mentionsStatus=/\bstatus\b/.test(added);
+            const mentionsReq=/\breq\b/.test(added);
+            const mentionsResponseBody=/\b(sendJson|res\.end|writeHead)\b/.test(added);
+            const localShape={safeDiagnostic,commentsOnly,mentionsErrorName,mentionsStatus,mentionsReq,mentionsResponseBody,length:added.length,
+              near:[old[prefix-2]?.includes('status')?'status':'other',old[prefix-1]?.includes('sendJson')?'response':'other',old[prefix]?.includes('sendJson')?'response':'other']};
             console.log('SERVER_HANDLER_SHAPE '+JSON.stringify(shape));
+            console.log('SERVER_LOCAL_LINE_CLASSIFICATION '+JSON.stringify(localShape));
             NODE
             echo "Audit completed; no files or services modified."
