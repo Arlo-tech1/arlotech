@@ -94,4 +94,10 @@ jobs:
               if git -C "$HOME/ai-source" remote get-url origin >/dev/null 2>&1; then echo "Origin configured"; fi
               echo "Current branch: $(git -C "$HOME/ai-source" symbolic-ref --short HEAD 2>/dev/null || echo detached)"
             fi
+            echo "SERVER_LOCAL_MODIFICATION_HUNKS"
+            git -C "$HOME/ai-source" diff --unified=0 -- ai-administrator/server.mjs | grep '^@@' || true
+            echo "SERVER_SESSION_MARKERS"
+            for marker in 'const sessions = new Map();' 'sessions.set(token, session);' 'const session = sessions.get(token);' 'sessions.delete(token);' 'const sessionLifetimeMs'; do
+              if grep -Fq "$marker" "$HOME/ai-source/ai-administrator/server.mjs"; then echo "MARKER_PRESENT"; else echo "MARKER_MISSING"; fi
+            done
             echo "Audit completed; no files or services modified."
