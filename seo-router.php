@@ -93,7 +93,7 @@ function seoFail(int $status, string $message): void {
 
 function seoStaticEntries(): array {
     // The static sitemap is the authoritative list of permanent site pages.
-    // Keep legacy static entries only if the CMS has not superseded their slug.
+    // The CMS is authoritative for article publication, including deletions.
     $xml = @file_get_contents(__DIR__ . '/sitemap.xml');
     if ($xml === false) throw new RuntimeException('The base sitemap is missing.');
     preg_match_all('~<url>\s*<loc>([^<]+)</loc>(?:\s*<lastmod>([^<]+)</lastmod>)?\s*</url>~i', $xml, $matches, PREG_SET_ORDER);
@@ -102,6 +102,7 @@ function seoStaticEntries(): array {
     foreach ($matches as $match) {
         $url = html_entity_decode($match[1], ENT_XML1, 'UTF-8');
         if (!str_starts_with($url, SEO_ORIGIN . '/')) continue;
+        if (str_starts_with($url, SEO_ORIGIN . '/blog/')) continue;
         $entries[$url] = seoDate($match[2] ?? null);
     }
     return $entries;
@@ -111,8 +112,6 @@ function seoSendSitemap(array $posts): void {
     $entries = seoStaticEntries();
     foreach ($posts as $post) {
         $url = seoPostUrl($post['slug']);
-        // A draft or unpublished CMS record also removes its old static sitemap entry.
-        unset($entries[$url]);
         if (!seoPublished($post)) continue;
         $entries[$url] = seoPostDate($post);
     }
@@ -330,14 +329,6 @@ try {
             header('Content-Type: text/html; charset=utf-8');
             header('Cache-Control: no-cache, must-revalidate');
             echo seoRootContent(seoUpdateHead($template, $matchPost), seoArticleMarkup($matchPost, $posts));
-            exit;
-        }
-        // Preserve existing prebuilt legacy articles when no CMS record exists.
-        $fallback = __DIR__ . '/seo-pages/blog/' . $slug . '.html';
-        if (is_file($fallback)) {
-            header('Content-Type: text/html; charset=utf-8');
-            header('Cache-Control: no-cache, must-revalidate');
-            readfile($fallback);
             exit;
         }
         seoFail(404, 'Article not found');
