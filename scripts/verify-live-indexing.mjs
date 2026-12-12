@@ -43,6 +43,13 @@ for (const articleUrl of discovered.slice(0, 3)) {
   assert.ok(markup.includes('rel="canonical" href="' + articleUrl + '"'), 'Article canonical must match sitemap');
   assert.match(markup, /"@type":"BlogPosting"|\\"@type\\":\\"BlogPosting\\"|\s*"@type"\s*:\s*"BlogPosting"/);
 }
+const restoredArticleUrl = base + '/blog/mistakes-to-avoid-launching-online-store';
+assert.ok(xml.includes('<loc>' + restoredArticleUrl + '</loc>'), 'The restored December article must be listed in the sitemap');
+const restoredArticle = await get('/blog/mistakes-to-avoid-launching-online-store');
+assert.equal(restoredArticle.status, 200, 'The December 11 article must resolve');
+const restoredMarkup = await restoredArticle.text();
+assert.ok(restoredMarkup.includes('rel="canonical" href="' + restoredArticleUrl + '"'));
+assert.match(restoredMarkup, /Common Mistakes to Avoid When Launching an Online Store/);
 const blogIndex = await get('/blog');
 assert.equal(blogIndex.status, 200);
 assert.match(await blogIndex.text(), /href="\/blog\//);
