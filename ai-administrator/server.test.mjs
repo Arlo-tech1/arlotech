@@ -260,8 +260,8 @@ test('Gemini-suggested query automatically searches real photographs but does no
   assert.deepEqual(queries, ['responsive website displayed on smartphone']);
   assert.equal(result.suggestedImages[0].fileTitle, 'File:Responsive.jpg');
   assert.equal(result.proposal.status, 'pending');
-  assert.equal(result.proposal.draft.image, undefined);
-  assert.equal(result.proposal.draft.photoSearchQuery, 'responsive website displayed on smartphone');
+  assert.equal(result.proposal.image, undefined);
+  assert.equal(result.proposal.photoSearchQuery, 'responsive website displayed on smartphone');
 });
 
 test('an unavailable photo source does not discard Gemini article drafts', async t => {
