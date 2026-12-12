@@ -61,4 +61,27 @@ jobs:
               done
             echo "Passenger restart marker availability:"
             find "$HOME" -maxdepth 5 -type d -name tmp ! -path '*/node_modules/*' -print 2>/dev/null | head -n 15 || true
+            echo "Deployment source diagnostics (without files or secrets):"
+            source="$HOME/ai-source"
+            if [ -d "$source/.git" ]; then
+              echo "Git installation: present"
+              echo "Installed git revision: $(git -C "$source" rev-parse --short HEAD 2>/dev/null || echo unknown)"
+              echo "Git status change count: $(git -C "$source" status --porcelain 2>/dev/null | wc -l)"
+              if git -C "$source" remote get-url origin >/dev/null 2>&1; then echo "Origin: configured"; fi
+            else
+              echo "Git installation: absent"
+            fi
+            service="$source/ai-administrator"
+            if [ -d "$service" ]; then
+              echo "Installed modules: $(test -d "$service/node_modules" && echo present || echo absent)"
+              echo "Passenger restart folder: $(test -d "$service/tmp" && echo present || echo absent)"
+              echo "Data folder: $(test -d "$service/data" && echo present || echo absent)"
+              echo "Server bootstrap: $(test -f "$service/startup.cjs" && echo present || echo absent)"
+              if [ -f "$service/public/index.html" ]; then sha256sum "$service/public/index.html"; fi
+              if [ -f "$service/server.mjs" ]; then sha256sum "$service/server.mjs"; fi
+            fi
+            echo "Node.js locations:"
+            for node in /opt/cpanel/ea-nodejs22/bin/node /opt/cpanel/ea-nodejs20/bin/node "$HOME/nodevenv/ai-source/ai-administrator/22/bin/node" "$HOME/nodevenv/ai-source/ai-administrator/20/bin/node"; do
+              if [ -x "$node" ]; then "$node" --version; echo "Found Node runtime: $node"; fi
+            done
             echo "Audit completed; no files or services modified."
