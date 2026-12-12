@@ -9,6 +9,7 @@ import { runBlogAssistant } from './blog-assistant.mjs';
 import { createStore } from './store.mjs';
 import { createSiteInspector } from './site-inspector.mjs';
 import { searchWebImages, verifyWebImage, persistPixabayImage } from './image-search.mjs';
+import { saveManualPhoto } from './manual-upload.mjs';
 import { defaultSiteRoot } from './site-paths.mjs';
 
 const root = dirname(fileURLToPath(import.meta.url));
@@ -239,6 +240,35 @@ export function createServer({
           const query = url.searchParams.get('q') || '';
           if (query.length < 3 || query.length > 100) throw httpError(400, 'Enter a search phrase of 3 to 100 characters.');
           sendJson(res, 200, { images: await imageSearch(query) });
+          return;
+        }
+        const manualPhotoMatch = /^\/api\/proposals\/([a-f0-9-]{36})\/manual-image$/.exec(pathname);
+        if (manualPhotoMatch && method === 'POST') {
+          if (typeof store.setProposalImage !== 'function' || typeof store.listProposals !== 'function') {
+            throw httpError(501, 'Photo uploads are not available.');
+          }
+          if (rateLimit(chatRequests, 'uploads:' + token, 20, 60 * 60 * 1000)) {
+            throw httpError(429, 'Too many photo uploads. Try again later.');
+          }
+          // Check pending status before accepting bytes. The store checks again
+          // when attaching the image, in case the proposal status changed.
+          const proposal = (await store.listProposals()).find(item => item.id === manualPhotoMatch[1]);
+          if (!proposal) throw httpError(404, 'Article draft not found.');
+          if (proposal.status !== 'pending') throw httpError(409, 'Only pending drafts can change their cover.');
+          const header = key => {
+            const value = req.headers[key] || '';
+            if (typeof value !== 'string' || value.length > 700) throw httpError(400, 'Invalid photo metadata.');
+            try { return decodeURIComponent(value); }
+            catch { throw httpError(400, 'Invalid photo metadata.'); }
+          };
+          const selection = await saveManualPhoto(req, {
+            siteRoot,
+            provider: header('x-photo-provider'),
+            sourceUrl: header('x-photo-source'),
+            creator: header('x-photo-creator'),
+            alt: header('x-photo-alt')
+          });
+          sendJson(res, 200, await store.setProposalImage(manualPhotoMatch[1], selection));
           return;
         }
         const imageMatch = /^\/api\/proposals\/([a-f0-9-]{36})\/image$/.exec(pathname);
