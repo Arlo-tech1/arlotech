@@ -686,7 +686,8 @@ async function submitChat(message) {
       state.selectedProposalId = result.proposal.id;
       state.imageSearchProposalId = result.proposal.id;
       state.imageSearchResults = listFrom(result.suggestedImages, 'images');
-      state.imageSearchError = state.imageSearchResults.length ? '' : 'No matching reusable photo was found automatically. You can edit the keywords below.';
+      // In no-key mode nothing is searched automatically; the user browses stock sites.
+      state.imageSearchError = '';
     }
     await refreshData();
   } catch (error) {
