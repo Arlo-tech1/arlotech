@@ -42,7 +42,7 @@ jobs:
           grep -q 'toolkitMarkup' ai-administrator/public/app.js
           grep -q 'savedChatsMarkup' ai-administrator/public/app.js
           grep -q 'mobile-button-nav' ai-administrator/public/styles.css
-          grep -q '20261212-ui5' ai-administrator/public/index.html
+          grep -q '20261212-ui6' ai-administrator/public/index.html
       - name: Exercise AI administrator tests
         run: npm test --prefix ai-administrator
 
