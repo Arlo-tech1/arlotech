@@ -329,7 +329,9 @@ export function createStore({
           ? /^https:\/\/www\.pexels\.com\/photo\//i.test(image.sourceUrl || '')
           : image?.provider === 'Pixabay'
             ? /^https:\/\/pixabay\.com\//i.test(image.sourceUrl || '')
-            : false;
+            : image?.provider === 'Manual upload'
+              ? (!image.sourceUrl || /^https:\/\/(?:www\.pexels\.com\/photo\/|pixabay\.com\/photos\/)/i.test(image.sourceUrl))
+              : false;
         // Pixabay photos are downloaded into the public uploads directory before
         // selection, not hotlinked from temporary external image URLs.
         const imageUrlAllowed = typeof image?.url === 'string' &&
@@ -337,7 +339,9 @@ export function createStore({
             ? /^https:\/\/images\.pexels\.com\/photos\//i.test(image.url)
             : image.provider === 'Pixabay'
               ? /^\/uploads\/arlotech-pixabay-[1-9][0-9]*-[a-f0-9]{16}\.(?:jpg|png|webp)$/.test(image.url)
-              : false);
+              : image.provider === 'Manual upload'
+                ? /^\/uploads\/arlotech-manual-[a-f0-9-]{36}\.(?:jpg|png|webp)$/.test(image.url)
+                : false);
         if (!image || !sourceAllowed || !imageUrlAllowed ||
             typeof image.license !== 'string' || image.license.length > 50 ||
             typeof image.creator !== 'string' || image.creator.length > 220) {
