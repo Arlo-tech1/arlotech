@@ -23,7 +23,7 @@ test('packaging preserves new assets and compiled routes while leaving server da
   t.after(() => rm(root, { recursive: true, force: true }));
   const output = join(root, 'site-build');
   const sourceFiles = [
-    '.htaccess', 'robots.txt', 'sitemap.xml', 'legacy-admin.html',
+    '.htaccess', 'robots.txt', 'sitemap.xml', 'seo-router.php', 'legacy-admin.html',
     'api/.htaccess', 'api/auth.php', 'api/posts.php', 'api/reviews.php', 'api/upload.php',
     'api/config.php', 'api/config.example.php', 'api/posts.json', 'api/reviews-store.php',
     'uploads/live-image.png', '.well-known/acme-challenge/token', 'ai-administrator/server.js',
@@ -50,7 +50,7 @@ test('packaging preserves new assets and compiled routes while leaving server da
   for (const route of ['privacy', 'terms', 'admin']) {
     assert.equal(await readFile(join(output, `seo-pages/${route}.html`), 'utf8'), `compiled-${route}`);
   }
-  for (const file of ['api/.htaccess', 'api/auth.php', 'api/posts.php', 'api/reviews.php', 'api/upload.php', 'assets/legacy-admin.js', 'logos/old-compatible-icon.png', 'legacy-admin.html']) {
+  for (const file of ['api/.htaccess', 'api/auth.php', 'api/posts.php', 'api/reviews.php', 'api/upload.php', 'assets/legacy-admin.js', 'logos/old-compatible-icon.png', 'legacy-admin.html', 'seo-router.php']) {
     assert.equal(await readFile(join(output, file), 'utf8'), `source:${file}`);
   }
   for (const file of ['api/config.php', 'api/config.example.php', 'api/posts.json', 'api/reviews-store.php', 'uploads', '.well-known', 'ai-administrator', 'logos/christopher.jpg', 'logos/grandtech.jpg', 'logos/maya.jpg', 'assets/hero-team.jpg', 'previews/sybphotographers.png', 'previews/sybphotographers.webp']) {
