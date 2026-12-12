@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { randomUUID } from 'node:crypto';
-import { mkdtemp, writeFile } from 'node:fs/promises';
+import { mkdtemp, writeFile, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { once } from 'node:events';
@@ -20,6 +20,8 @@ const password = 'local-test-password-123';
 
 async function testServer(t, { provider, diagnose, imageSearch } = {}) {
   const publicDir = await mkdtemp(join(tmpdir(), 'arlotech-server-'));
+  const siteRoot = await mkdtemp(join(tmpdir(), 'arlotech-photo-site-'));
+  t.after(() => rm(siteRoot, { recursive: true, force: true }));
   await writeFile(join(publicDir, 'index.html'), '<main>Admin</main>');
   const posts = [{ slug: 'existing-post', title: 'Existing', content: ['Original'] }];
   const proposals = [];
@@ -34,6 +36,13 @@ async function testServer(t, { provider, diagnose, imageSearch } = {}) {
     async getMemoryNotes() { return this.memoryNotes; },
     async saveMemoryNotes(notes) { this.memoryNotes = notes; return notes; },
     async createManualProposal(draft) { const record={id:randomUUID(),status:'pending',operation:draft.operation,slug:draft.slug,draft};proposals.push(record);return record; },
+    async setProposalImage(id, image) {
+      const proposal = proposals.find(item => item.id === id);
+      if (!proposal) throw Object.assign(new Error('Draft not found.'), { status: 404 });
+      if (proposal.status !== 'pending') throw Object.assign(new Error('Not pending.'), { status: 409 });
+      proposal.draft.image = image?.url || '';
+      return proposal;
+    },
     async getArticles() { return posts; },
     async listProposals() { return proposals; },
     async listActivity() { return []; },
@@ -65,7 +74,7 @@ async function testServer(t, { provider, diagnose, imageSearch } = {}) {
       return record;
     }
   };
-  const server = createServer({ store, provider, diagnose, imageSearch, adminPassword: password, publicDir });
+  const server = createServer({ store, provider, diagnose, imageSearch, adminPassword: password, publicDir, siteRoot });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   t.after(() => new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve())));
@@ -75,7 +84,7 @@ async function testServer(t, { provider, diagnose, imageSearch } = {}) {
     headers: { Origin: origin, 'Content-Type': 'application/json', ...headers },
     body: JSON.stringify(body ?? {})
   });
-  return { origin, post, store, posts, proposals };
+  return { origin, post, store, posts, proposals, siteRoot };
 }
 
 test('requires a session and CSRF token for blog actions', async t => {
@@ -283,4 +292,45 @@ test('an unavailable photo source does not discard Gemini article drafts', async
   const result = await response.json();
   assert.equal(result.proposal.status, 'pending');
   assert.deepEqual(result.suggestedImages, []);
+});
+
+test('manual upload requires authentication and CSRF, then attaches a real photo to pending draft', async t => {
+  const app = await testServer(t);
+  const created = await app.post('/api/manual-proposals', {});
+  assert.equal(created.status, 401);
+  const signedIn = await app.post('/api/login', { password });
+  assert.equal(signedIn.status, 200);
+  const cookie = signedIn.headers.get('set-cookie').split(';')[0];
+  const { csrfToken } = await signedIn.json();
+  const newDraft = await app.post('/api/manual-proposals', {
+    operation: 'create', slug: 'upload-example', title: 'Manual photo draft',
+    excerpt: 'A test draft', category: 'Design', content: ['Test article body']
+  }, { headers: { Cookie: cookie, 'X-CSRF-Token': csrfToken } });
+  assert.equal(newDraft.status, 201);
+  const draft = await newDraft.json();
+  const path = '/api/proposals/' + draft.id + '/manual-image';
+  const data = Buffer.concat([
+    Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO1BOVsAAAAASUVORK5CYII=', 'base64'),
+    Buffer.alloc(64)
+  ]);
+  const headers = {
+    Origin: app.origin, Cookie: cookie, 'Content-Type': 'image/png',
+    'X-Photo-Provider': 'pixabay',
+    'X-Photo-Source': encodeURIComponent('https://pixabay.com/photos/flowers-123/'),
+    'X-Photo-Creator': 'Photographer',
+    'X-Photo-Alt': 'Flowers'
+  };
+  const blocked = await fetch(app.origin + path, { method: 'POST', headers, body: data });
+  assert.equal(blocked.status, 403);
+  const result = await fetch(app.origin + path, {
+    method: 'POST', headers: { ...headers, 'X-CSRF-Token': csrfToken }, body: data
+  });
+  assert.equal(result.status, 200);
+  const selection = await result.json();
+  assert.match(selection.draft.image, /^\/uploads\/arlotech-manual-[a-f0-9-]{36}[.]png$/);
+  assert.deepEqual(await readFile(join(app.siteRoot, selection.draft.image.slice(1))), data);
+  const invalid = await fetch(app.origin + path, {
+    method: 'POST', headers: { ...headers, 'X-CSRF-Token': csrfToken }, body: Buffer.from('<html>not an image</html>')
+  });
+  assert.equal(invalid.status, 415);
 });
