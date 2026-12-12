@@ -86,8 +86,7 @@ jobs:
 
   deploy:
     # Production release is explicit; merging a PR must never deploy automatically.
-    # One owner-authorized article recovery release; restore manual-only after trigger.
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Authorized article recovery deployment 2026-12-12')))
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     needs: verify
     runs-on: ubuntu-latest
     permissions:
