@@ -89,7 +89,7 @@ function articleFromDraft(draft, original) {
     readTime: `${Math.max(1, Math.ceil(words / 200))} min read`,
     author: 'Christopher Segun Ekundayo',
     featured: false,
-    image: ''
+    image: typeof content.image === 'string' ? content.image : ''
   };
 }
 
