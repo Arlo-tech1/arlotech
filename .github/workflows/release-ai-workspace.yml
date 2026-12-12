@@ -88,72 +88,38 @@ jobs:
             test -f "$stage/ai-administrator/server.mjs"
             ln -s "$service/node_modules" "$stage/ai-administrator/node_modules"
 
-            # Extend the installed server in a private staged copy rather than trying
-            # to relocate a production-only insertion through a conflicting merge.
-            # The live file stays untouched until every contract and test succeeds.
-            cp "$stage/ai-administrator/server.mjs" "$stage/repository-server.mjs"
-            cp "$service/server.mjs" "$stage/ai-administrator/server.mjs"
-            "$node" - "$stage/ai-administrator/server.mjs" "$stage/repository-server.mjs" <<'NODE'
+            # The host has one legacy custom error.message logging line.
+            # The new reviewed server has safer structured error logging and request IDs.
+            # Verify that the only host customization matches this known legacy line.
+            # Reject any other modification rather than silently replacing it.
+            baseline="$stage/base-server.mjs"
+            git -C "$project" show HEAD:ai-administrator/server.mjs > "$baseline"
+            "$node" - "$baseline" "$service/server.mjs" "$stage/ai-administrator/server.mjs" <<'NODE'
             const fs = require('node:fs');
-            const [installedFile, repoFile] = process.argv.slice(2);
-            let source = fs.readFileSync(installedFile, 'utf8');
-            const replaceOnce = (oldText, newText, label) => {
-              const first = source.indexOf(oldText);
-              if (first < 0 || source.indexOf(oldText, first + oldText.length) !== -1) {
-                throw new Error('Server compatibility check failed: ' + label);
+            const [basePath, installedPath, reviewedPath] = process.argv.slice(2);
+            const base = fs.readFileSync(basePath, 'utf8').split('\n');
+            const installed = fs.readFileSync(installedPath, 'utf8').split('\n');
+            const reviewed = fs.readFileSync(reviewedPath, 'utf8');
+            if (installed.join('\n') !== base.join('\n')) {
+              let first = 0;
+              while (first < base.length && first < installed.length && base[first] === installed[first]) first++;
+              const onlyAddedLine = installed.length === base.length + 1 &&
+                installed.slice(first + 1).join('\n') === base.slice(first).join('\n');
+              if (!onlyAddedLine) {
+                throw new Error('Unexpected hosting changes. Release safely blocked.');
               }
-              source = source.replace(oldText, newText);
-            };
-            replaceOnce(
-              '        sessions.set(token, session);',
-              "        if (typeof store.saveSession === 'function') await store.saveSession(token, session);\n        else sessions.set(token, session);",
-              'persistent login'
-            );
-            replaceOnce(
-              '      const session = sessions.get(token);',
-              "      const session = typeof store.getSession === 'function'\n        ? await store.getSession(token)\n        : sessions.get(token);",
-              'durable authentication'
-            );
-            replaceOnce(
-              "          sessions.delete(token);\n          sendJson(res, 200, { authenticated: false }, {",
-              "          if (typeof store.revokeSession === 'function') await store.revokeSession(token);\n          else sessions.delete(token);\n          sendJson(res, 200, { authenticated: false }, {",
-              'revocable session'
-            );
-            replaceOnce(
-              "        if (pathname === '/api/articles' && method === 'GET') {",
-              "        if (pathname === '/api/conversations' && method === 'GET') {\n" +
-              "          sendJson(res, 200, typeof store.listConversations === 'function' ? await store.listConversations() : []);\n" +
-              "          return;\n" +
-              "        }\n" +
-              "        if (pathname === '/api/memory' && method === 'GET') {\n" +
-              "          sendJson(res, 200, { notes: typeof store.getMemoryNotes === 'function' ? await store.getMemoryNotes() : '' });\n" +
-              "          return;\n" +
-              "        }\n" +
-              "        if (pathname === '/api/memory' && method === 'POST') {\n" +
-              "          if (typeof store.saveMemoryNotes !== 'function') throw httpError(501, 'Memory notes are not available.');\n" +
-              "          const { notes } = await readJson(req);\n" +
-              "          const saved = await store.saveMemoryNotes(notes);\n" +
-              "          sendJson(res, 200, { notes: saved });\n" +
-              "          return;\n" +
-              "        }\n" +
-              "        if (pathname === '/api/manual-proposals' && method === 'POST') {\n" +
-              "          if (typeof store.createManualProposal !== 'function') throw httpError(501, 'Article editor is not available.');\n" +
-              "          const submitted = await readJson(req);\n" +
-              "          sendJson(res, 201, await store.createManualProposal(submitted));\n" +
-              "          return;\n" +
-              "        }\n" +
-              "        if (pathname === '/api/articles' && method === 'GET') {",
-              'editor and memory APIs'
-            );
-            replaceOnce(
-              "            history,\n            inspectSite\n          });",
-              "            history,\n            inspectSite,\n            memoryNotes: typeof store.getMemoryNotes === 'function' ? await store.getMemoryNotes() : ''\n          });",
-              'memory-backed conversation'
-            );
-            // This patch is based on the actual installed server so that every
-            // local hosting change survives. Refuse any missing or duplicate edit
-            // anchor above, and keep the reviewed API contract tests below.
-            for (const required of [
+              const extraLine = installed[first];
+              if (!/^\s*if\s*\(\s*status\s*(?:>=|>|===|==|<=|<|!==|!=)\s*\d{3}\s*\)\s*console\.(?:error|warn|log)\(\s*error\.message\s*\);?\s*$/.test(extraLine)) {
+                throw new Error('A custom hosting line is not the verified legacy error logger. Release safely blocked.');
+              }
+              if (!reviewed.includes("res.setHeader('X-Request-ID', requestId)") ||
+                  !reviewed.includes('console.error(') ||
+                  !reviewed.includes("error.code")) {
+                throw new Error('Replacement server is missing safe error diagnostics.');
+              }
+              console.log('Verified one legacy raw-message logger; the reviewed server replaces it with safe request-ID diagnostics.');
+            }
+            for (const marker of [
               'await store.saveSession(token, session)',
               'await store.getSession(token)',
               'await store.revokeSession(token)',
@@ -161,11 +127,8 @@ jobs:
               "'/api/memory'",
               "'/api/manual-proposals'",
               'memoryNotes: typeof store.getMemoryNotes'
-            ]) {
-              if (!source.includes(required)) throw new Error('A required server capability was not patched.');
-            }
-            fs.writeFileSync(installedFile, source);
-            console.log('Preserved existing hosting customizations and applied six reviewed API edits.');
+            ]) if (!reviewed.includes(marker)) throw new Error('Reviewed server missing expected feature: ' + marker);
+            console.log('Hosting server compatibility verified without exposing local source.');
             NODE
             "$node" --check "$stage/ai-administrator/server.mjs"
             "$node" --check "$stage/ai-administrator/store.mjs"
