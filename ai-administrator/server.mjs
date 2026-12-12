@@ -8,6 +8,7 @@ import { createGeminiProvider } from './gemini.mjs';
 import { runBlogAssistant } from './blog-assistant.mjs';
 import { createStore } from './store.mjs';
 import { createSiteInspector } from './site-inspector.mjs';
+import { searchWebImages, verifyWebImage } from './image-search.mjs';
 import { defaultSiteRoot } from './site-paths.mjs';
 
 const root = dirname(fileURLToPath(import.meta.url));
@@ -132,6 +133,8 @@ export function createServer({
   provider,
   inspectSite,
   diagnose,
+  imageSearch = searchWebImages,
+  imageVerify = verifyWebImage,
   siteRoot = defaultSiteRoot(),
   adminPassword,
   publicDir = resolve(root, 'public'),
@@ -154,7 +157,7 @@ export function createServer({
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'no-referrer');
     res.setHeader('X-Frame-Options', 'DENY');
-    res.setHeader('Content-Security-Policy', "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+    res.setHeader('Content-Security-Policy', "default-src 'self'; img-src 'self' data: https://upload.wikimedia.org; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
     try {
       const origin = publicOrigin(req, publicBaseUrl);
       const url = new URL(req.url ?? '/', origin);
@@ -228,6 +231,22 @@ export function createServer({
           if (typeof store.createManualProposal !== 'function') throw httpError(501, 'Article editor is not available.');
           const submitted = await readJson(req);
           sendJson(res, 201, await store.createManualProposal(submitted));
+          return;
+        }
+        if (pathname === '/api/images/search' && method === 'GET') {
+          if (rateLimit(chatRequests, 'images:' + token, 50, 60 * 60 * 1000))
+            throw httpError(429, 'Too many image searches. Try again later.');
+          const query = url.searchParams.get('q') || '';
+          if (query.length < 3 || query.length > 100) throw httpError(400, 'Enter a search phrase of 3 to 100 characters.');
+          sendJson(res, 200, { images: await imageSearch(query) });
+          return;
+        }
+        const imageMatch = /^\/api\/proposals\/([a-f0-9-]{36})\/image$/.exec(pathname);
+        if (imageMatch && method === 'POST') {
+          if (typeof store.setProposalImage !== 'function') throw httpError(501, 'Cover selection is not available.');
+          const { fileTitle } = await readJson(req);
+          const selection = fileTitle === null ? null : await imageVerify(fileTitle);
+          sendJson(res, 200, await store.setProposalImage(imageMatch[1], selection));
           return;
         }
         if (pathname === '/api/articles' && method === 'GET') {
