@@ -93,7 +93,7 @@ function seoFail(int $status, string $message): void {
 
 function seoStaticEntries(): array {
     // The static sitemap is the authoritative list of permanent site pages.
-    // Ignore its legacy /blog/{slug} entries; CMS publication state is authoritative.
+    // Keep legacy static entries only if the CMS has not superseded their slug.
     $xml = @file_get_contents(__DIR__ . '/sitemap.xml');
     if ($xml === false) throw new RuntimeException('The base sitemap is missing.');
     preg_match_all('~<url>\s*<loc>([^<]+)</loc>(?:\s*<lastmod>([^<]+)</lastmod>)?\s*</url>~i', $xml, $matches, PREG_SET_ORDER);
@@ -102,7 +102,6 @@ function seoStaticEntries(): array {
     foreach ($matches as $match) {
         $url = html_entity_decode($match[1], ENT_XML1, 'UTF-8');
         if (!str_starts_with($url, SEO_ORIGIN . '/')) continue;
-        if (str_starts_with($url, SEO_ORIGIN . '/blog/')) continue;
         $entries[$url] = seoDate($match[2] ?? null);
     }
     return $entries;
@@ -111,8 +110,11 @@ function seoStaticEntries(): array {
 function seoSendSitemap(array $posts): void {
     $entries = seoStaticEntries();
     foreach ($posts as $post) {
+        $url = seoPostUrl($post['slug']);
+        // A draft or unpublished CMS record also removes its old static sitemap entry.
+        unset($entries[$url]);
         if (!seoPublished($post)) continue;
-        $entries[seoPostUrl($post['slug'])] = seoPostDate($post);
+        $entries[$url] = seoPostDate($post);
     }
     header('Content-Type: application/xml; charset=utf-8');
     header('Cache-Control: no-cache, must-revalidate');
@@ -138,7 +140,7 @@ function seoUpdateHead(string $html, array $post): string {
     $description = seoPlain($post['excerpt'] ?? '') ?: seoPlain($post['introduction'] ?? '');
     if ($description === '') {
         $raw = $post['content'] ?? '';
-        $description = mb_substr(seoPlain(is_array($raw) ? implode(' ', $raw) : $raw), 0, 160);
+        $description = substr(seoPlain(is_array($raw) ? implode(' ', $raw) : $raw), 0, 160);
     }
     $canonical = seoPostUrl($post['slug']);
     $cover = seoImage($post['image'] ?? $post['cover'] ?? null);
