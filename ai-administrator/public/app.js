@@ -245,7 +245,8 @@ function draftCoverMarkup(proposal) {
   if (selected) {
     html += '<div class="selected-photo"><img loading="lazy" src="' + escapeHtml(selected) + '" alt="' + escapeHtml(proposal.draft?.imageAlt || 'Article cover') + '"><p>' + escapeHtml(credit) + ' · ' + escapeHtml(proposal.draft?.imageLicense || '') + '</p><a target="_blank" rel="noopener noreferrer" href="' + escapeHtml(proposal.draft?.imageSource || '') + '">Photo source</a><button type="button" class="btn btn-secondary" data-cover-remove="' + id + '">Remove cover</button></div>';
   }
-  html += '<form id="photo-search-form" class="photo-search"><label for="photo-search-query">Search existing photos</label><input id="photo-search-query" name="query" required minlength="3" maxlength="100" value="' + escapeHtml(proposal.draft?.title || '') + '"><button class="btn btn-secondary" type="submit" ' + (state.imageSearchBusy ? 'disabled' : '') + '>Find photos</button></form>';
+  html += '<p class="small-note">Gemini suggests a search based on your article. Real photos appear here automatically after a draft is generated. You can refine the search or choose a different photo.</p>';
+  html += '<form id="photo-search-form" class="photo-search"><label for="photo-search-query">Search existing photos</label><input id="photo-search-query" name="query" required minlength="3" maxlength="100" value="' + escapeHtml(proposal.draft?.photoSearchQuery || proposal.draft?.title || '') + '"><button class="btn btn-secondary" type="submit" ' + (state.imageSearchBusy ? 'disabled' : '') + '>Find photos</button></form>';
   if (state.imageSearchError) html += '<p class="notice error">' + escapeHtml(state.imageSearchError) + '</p>';
   if (state.imageSearchResults.length) {
     html += '<div class="photo-results">' + state.imageSearchResults.map(photo => '<article class="photo-option"><img loading="lazy" src="' + escapeHtml(photo.thumbnail) + '" alt="' + escapeHtml(photo.alt) + '"><p>' + escapeHtml(photo.title) + '</p><small>' + escapeHtml(photo.creator) + ' · ' + escapeHtml(photo.license) + '</small><a target="_blank" rel="noopener noreferrer" href="' + escapeHtml(photo.sourceUrl) + '">Source and licence</a><button class="btn btn-primary" type="button" data-cover-id="' + id + '" data-cover-file="' + escapeHtml(photo.fileTitle) + '">Select photo</button></article>').join('') + '</div>';
@@ -607,7 +608,11 @@ async function submitChat(message) {
     state.messages.push({ role: 'assistant', text: String(result.message || 'A draft is ready for review.') });
     state.conversationId = result.conversationId || state.conversationId;
     if (state.conversationId) localStorage.setItem('arlotech-conversation-id', state.conversationId);
-    if (result.proposal?.id) state.selectedProposalId = result.proposal.id;
+    if (result.proposal?.id) {
+      state.selectedProposalId = result.proposal.id;
+      state.imageSearchResults = listFrom(result.suggestedImages, 'images');
+      state.imageSearchError = state.imageSearchResults.length ? '' : 'No matching reusable photo was found automatically. You can refine the search below.';
+    }
     await refreshData();
   } catch (error) {
     state.notice = { type: 'error', text: error.message };
