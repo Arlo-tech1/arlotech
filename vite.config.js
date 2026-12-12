@@ -25,6 +25,7 @@ const pages = [
   ['post-speed', 'seo-pages/blog/website-speed-matters.html'],
   ['post-ai', 'seo-pages/blog/ai-tools-every-entrepreneur-should-know.html'],
   ['post-brief', 'seo-pages/blog/website-project-brief-checklist.html'],
+  ['post-online-store', 'seo-pages/blog/mistakes-to-avoid-launching-online-store.html'],
   ['not-found', 'seo-pages/not-found.html'],
 ];
 
@@ -48,6 +49,7 @@ const localRoutes = new Map([
   ['/blog/website-speed-matters', '/seo-pages/blog/website-speed-matters.html'],
   ['/blog/ai-tools-every-entrepreneur-should-know', '/seo-pages/blog/ai-tools-every-entrepreneur-should-know.html'],
   ['/blog/website-project-brief-checklist', '/seo-pages/blog/website-project-brief-checklist.html'],
+  ['/blog/mistakes-to-avoid-launching-online-store', '/seo-pages/blog/mistakes-to-avoid-launching-online-store.html'],
 ]);
 
 function routeDocuments(server) {

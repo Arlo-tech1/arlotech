@@ -108,10 +108,43 @@ function seoStaticEntries(): array {
     return $entries;
 }
 
+function seoStaticBlogEntries(array $posts): array {
+    $cmsSlugs = [];
+    foreach ($posts as $post) {
+        if (is_array($post) && seoSlug($post['slug'] ?? null)) $cmsSlugs[$post['slug']] = true;
+    }
+    $directory = __DIR__ . '/seo-pages/blog';
+    if (!is_dir($directory)) return [];
+    $entries = [];
+    foreach (glob($directory . '/*.html') ?: [] as $file) {
+        $slug = basename($file, '.html');
+        if (!seoSlug($slug) || isset($cmsSlugs[$slug])) continue;
+        $html = @file_get_contents($file);
+        if ($html === false) continue;
+        $canonical = SEO_ORIGIN . '/blog/' . rawurlencode($slug);
+        if (!preg_match('~<link\s+rel="canonical"\s+href="' . preg_quote($canonical, '~') . '"~i', $html)) continue;
+        preg_match('~<title>(.*?)</title>~is', $html, $titleMatch);
+        $title = seoPlain(html_entity_decode($titleMatch[1] ?? $slug, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+        $title = preg_replace('/\s*\|\s*Arlotech$/i', '', $title) ?: $title;
+        $date = null;
+        if (preg_match('~"dateModified"\s*:\s*"([^"]+)"~i', $html, $dateMatch)
+            || preg_match('~"datePublished"\s*:\s*"([^"]+)"~i', $html, $dateMatch)) {
+            $date = seoDate($dateMatch[1]);
+        }
+        $entries[] = ['slug' => $slug, 'title' => $title, 'date' => $date, 'file' => $file];
+    }
+    return $entries;
+}
+
 function seoSendSitemap(array $posts): void {
     $entries = seoStaticEntries();
+    foreach (seoStaticBlogEntries($posts) as $staticPost) {
+        $entries[seoPostUrl($staticPost['slug'])] = $staticPost['date'];
+    }
     foreach ($posts as $post) {
         $url = seoPostUrl($post['slug']);
+        // An explicit CMS draft/unpublished state overrides an older static page.
+        unset($entries[$url]);
         if (!seoPublished($post)) continue;
         $entries[$url] = seoPostDate($post);
     }
@@ -266,6 +299,10 @@ function seoRelated(array $post, array $posts): string {
         $html .= '<li><a href="' . seoEscape('/blog/' . rawurlencode($related['slug'])) . '">'
             . seoEscape(seoPlain($related['title'])) . '</a></li>';
     }
+    foreach (seoStaticBlogEntries($posts) as $related) {
+        $html .= '<li><a href="' . seoEscape('/blog/' . rawurlencode($related['slug'])) . '">'
+            . seoEscape($related['title']) . '</a></li>';
+    }
     return $html . '</ul><a href="/blog">All articles</a></nav>';
 }
 
@@ -285,10 +322,17 @@ function seoBlogMarkup(array $posts): string {
     $html = '<main style="max-width:900px;margin:35px auto;padding:24px;line-height:1.7;color:#14242b;font-family:sans-serif">'
         . '<h1>The Arlotech journal</h1><p>Helpful articles about design, development, websites and digital business.</p>'
         . '<nav aria-label="Published articles"><ul>';
+    $cmsSlugs = [];
     foreach ($posts as $post) {
+        $cmsSlugs[$post['slug']] = true;
         if (!seoPublished($post)) continue;
         $html .= '<li><a href="' . seoEscape('/blog/' . rawurlencode($post['slug'])) . '">'
             . seoEscape(seoPlain($post['title'])) . '</a></li>';
+    }
+    foreach (seoStaticBlogEntries($posts) as $post) {
+        if (isset($cmsSlugs[$post['slug']])) continue;
+        $html .= '<li><a href="' . seoEscape('/blog/' . rawurlencode($post['slug'])) . '">'
+            . seoEscape($post['title']) . '</a></li>';
     }
     return $html . '</ul></nav><p><a href="/services">Our services</a> · <a href="/contact">Contact Arlotech</a></p></main>';
 }
@@ -329,6 +373,15 @@ try {
             header('Content-Type: text/html; charset=utf-8');
             header('Cache-Control: no-cache, must-revalidate');
             echo seoRootContent(seoUpdateHead($template, $matchPost), seoArticleMarkup($matchPost, $posts));
+            exit;
+        }
+        // A curated static article remains public when its legacy CMS record is absent.
+        // An explicit CMS draft is rejected by the check above.
+        $staticArticle = __DIR__ . '/seo-pages/blog/' . $slug . '.html';
+        if (is_file($staticArticle)) {
+            header('Content-Type: text/html; charset=utf-8');
+            header('Cache-Control: no-cache, must-revalidate');
+            readfile($staticArticle);
             exit;
         }
         seoFail(404, 'Article not found');
