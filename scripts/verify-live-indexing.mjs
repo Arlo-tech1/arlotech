@@ -46,7 +46,7 @@ for (const url of discovered) {
     const result = { pathname, status: response.status, canonical, robots, contentType: response.headers.get('content-type') };
     console.log('SITE_AUDIT ' + JSON.stringify(result));
     if (response.status !== 200 || canonical !== url || /noindex/i.test(robots) || /noindex/i.test(response.headers.get('x-robots-tag') || '')) failures.push(result);
-    if (pathname.startsWith('/blog/') && !markup.includes('"@type":"BlogPosting"') && !/"@type"\\s*:\\s*"BlogPosting"/.test(markup)) failures.push({ ...result, issue: 'Missing BlogPosting schema' });
+    if (pathname.startsWith('/blog/') && !(markup.includes('"@type":"BlogPosting"') || markup.includes('"@type": "BlogPosting"'))) failures.push({ ...result, issue: 'Missing BlogPosting schema' });
   } catch (error) { failures.push({ pathname, error: String(error) }); }
 }
 for (const pathname of ['/', '/about', '/process', '/blog']) {
