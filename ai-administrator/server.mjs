@@ -337,17 +337,9 @@ export function createServer({
               tokens: result.tokens,
               conversationId
             });
-            // Gemini suggests a subject. Pexels/Pixabay supply real photos.
-            // Results are suggestions only and never auto-publish.
-            const photoQuery = result.proposal.photoSearchQuery ||
-              [result.proposal.title, result.proposal.category].filter(Boolean).join(' ').slice(0, 100);
-            if (photoQuery.length >= 3) {
-              try {
-                suggestedImages = await imageSearch(photoQuery, { fast: true });
-              } catch {
-                // Photo search outages must not lose an otherwise valid draft.
-              }
-            }
+            // Manual photo picker needs no provider credentials. Gemini may
+            // suggest keywords but never triggers a paid/credentialed API lookup.
+            // The photo is attached only when the administrator uploads it.
           } else {
             await store.appendConversation(conversationId, [
               { role: 'user', text: message },
