@@ -208,7 +208,7 @@ function draftMarkup(proposal) {
   const draft = proposal.draft || proposal.article || proposal;
   const paragraphs = Array.isArray(draft.content) ? draft.content : typeof draft.content === 'string' ? [draft.content] : [];
   return `<p class="panel-subtitle">Read the complete article before choosing an action. ${proposal.operation === 'create' ? 'New articles without an uploaded cover publish as text-only posts.' : 'Editing an existing article preserves its current cover unless changed in the main CMS.'}</p><dl class="draft-card"><dt>Title</dt><dd class="draft-title">${escapeHtml(draft.title)}</dd><dt>Excerpt</dt><dd>${escapeHtml(draft.excerpt || 'No excerpt provided')}</dd><dt>Category</dt><dd>${escapeHtml(draft.category || 'Uncategorized')}</dd><dt>Change</dt><dd>${proposal.operation === 'edit' ? 'Update an existing article' : 'Create a new article'}</dd></dl>
-    <button class="btn-link" type="button" data-action="toggle-content">${state.showFullDraft ? 'Hide article' : 'Read full article'} ${state.showFullDraft ? '↑' : '↓'}</button>
+    <button class="btn-link" type="button" data-action="toggle-content">${state.showFullDraft ? 'Hide article' : 'Read full article'}</button>
     ${state.showFullDraft ? `<div class="article-body"><h3>Article content</h3>${paragraphs.map(paragraph => `<p>${escapeHtml(paragraph)}</p>`).join('') || '<p>No article body available.</p>'}</div>` : ''}
     <div class="panel-actions"><button class="btn btn-primary" type="button" data-confirm="approve" data-id="${escapeHtml(proposal.id)}">Approve &amp; publish</button><button class="btn btn-secondary" type="button" data-confirm="reject" data-id="${escapeHtml(proposal.id)}">Reject draft</button></div>`;
 }
@@ -230,10 +230,35 @@ function proposalListMarkup(items) {
   return `<ul class="list">${items.map(item => `<li class="list-row"><span class="list-main"><span class="list-title">${escapeHtml(item.draft?.title || item.title || item.slug)}</span><span class="list-meta">${item.operation === 'edit' ? 'Edit' : 'New article'} · ${escapeHtml(dateLabel(item.createdAt))}</span></span><button class="btn-link" type="button" data-proposal="${escapeHtml(item.id)}">Review</button></li>`).join('')}</ul>`;
 }
 
+function blogEditorMarkup() {
+  const isNew = state.editorSlug === '__new__';
+  const item = isNew ? null : state.articles.find(article => article.slug === state.editorSlug);
+  if (!isNew && !item) return '<section class="surface panel"><p>This article is no longer available. Return to the article list.</p><button class="btn btn-secondary" type="button" data-action="cancel-editor">Back to articles</button></section>';
+  const content = item?.content;
+  const richContent = typeof content === 'string' && /<\/?[a-z][^>]*>/i.test(content);
+  const body = Array.isArray(content) ? content.join('\n\n') : typeof content === 'string' ? content : '';
+  return `<section class="surface panel blog-edit-panel">
+    <div class="panel-head"><div><p class="eyebrow dark">ARTICLE EDITOR</p><h2>${isNew ? 'Write a new article' : 'Edit your article'}</h2></div>
+      <button class="btn btn-secondary" type="button" data-action="cancel-editor">Back to articles</button></div>
+    <p class="panel-subtitle">Your changes are saved as a draft. Review and approve before anything appears on the live blog. Existing images and author details remain intact.</p>
+    <form id="blog-editor-form" class="blog-editor-form" data-content-format="${Array.isArray(content) || isNew ? 'paragraphs' : 'original'}">
+      <div class="editor-field"><label for="editor-title">Article title</label><input id="editor-title" name="title" required maxlength="160" value="${escapeHtml(item?.title || '')}" placeholder="Enter a clear title"></div>
+      <div class="editor-field"><label for="editor-slug">Article address</label><input id="editor-slug" name="slug" required maxlength="100" pattern="[a-z0-9]+(-[a-z0-9]+)*" value="${escapeHtml(item?.slug || '')}" ${isNew ? '' : 'readonly'} placeholder="your-article-title"><small>${isNew ? 'Use lowercase words separated by hyphens.' : 'The article address stays unchanged to preserve existing links.'}</small></div>
+      <div class="editor-field"><label for="editor-category">Category</label><input id="editor-category" name="category" required maxlength="80" value="${escapeHtml(item?.category || 'Web Design')}"></div>
+      <div class="editor-field"><label for="editor-excerpt">Short introduction</label><textarea id="editor-excerpt" name="excerpt" required maxlength="320" rows="3">${escapeHtml(item?.excerpt || '')}</textarea></div>
+      <div class="editor-field"><label for="editor-content">Article body</label><textarea id="editor-content" name="content" required maxlength="16000" rows="16" placeholder="Write natural, clear paragraphs. No markdown symbols needed.">${escapeHtml(body)}</textarea><small>${richContent ? 'This article contains existing HTML formatting. Keep those tags if you want its appearance preserved.' : 'Separate paragraphs with a blank line. No asterisks or special formatting characters are required.'}</small></div>
+      <div class="editor-actions"><button class="btn btn-primary" type="submit" ${state.busy ? 'disabled' : ''}>${state.busy ? 'Saving…' : 'Save draft for review'}</button><button class="btn btn-secondary" type="button" data-action="cancel-editor">Cancel</button></div>
+    </form></section>`;
+}
+
 function blogMarkup() {
+  if (state.editorSlug) return blogEditorMarkup();
   const pending = state.proposals.filter(item => item.status === 'pending');
-  const selected = state.articles.find(item => item.slug === state.selectedArticleSlug);
-  return `<div class="section-grid"><section class="surface panel"><div class="toolbar"><h2>Published articles</h2><button class="btn btn-primary" type="button" data-section="assistant">Draft with AI</button></div><p class="blog-manager-note">Publishing without a cover is supported. The public journal displays an image-free article layout instead of adding a demo image. Every AI draft still needs your approval.</p>${state.articles.length ? `<div class="table-wrap"><table class="data-table"><thead><tr><th>Article</th><th>Category</th><th>Published</th><th></th></tr></thead><tbody>${state.articles.map(item => `<tr><td><a class="admin-article-link" href="https://arlotech.com.ng/blog/${encodeURIComponent(item.slug)}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.title)}</a><br><span class="article-image-status ${item.image || item.cover ? 'has-image' : ''}">${item.image || item.cover ? 'Cover uploaded' : 'No cover — text-only layout'}</span></td><td>${escapeHtml(item.category)}</td><td>${escapeHtml(item.date || '')}</td><td><button class="btn-link" type="button" data-article="${escapeHtml(item.slug)}">View</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="empty-state">No published articles found.</p>'}</section><div class="side-stack"><section class="surface panel"><div class="panel-head"><h2>Drafts for review</h2><span class="status-tag">${pending.length}</span></div>${proposalListMarkup(pending)}</section>${selected ? `<section class="surface panel"><div class="panel-head"><h2>${escapeHtml(selected.title)}</h2></div><p class="panel-subtitle">${escapeHtml(selected.excerpt || '')}</p><div class="article-body">${(Array.isArray(selected.content) ? selected.content : []).map(paragraph => `<p>${escapeHtml(paragraph)}</p>`).join('')}</div><button class="btn-link" type="button" data-section="assistant">Ask AI to revise</button></section>` : ''}</div></div>`;
+  return `<div class="section-grid"><section class="surface panel">
+    <div class="toolbar blog-toolbar"><h2>Published articles</h2><div class="toolbar-actions"><button class="btn btn-secondary" type="button" data-section="assistant">Draft with AI</button><button class="btn btn-primary" type="button" data-action="new-article">New article</button></div></div>
+    <p class="blog-manager-note">Write and edit articles here. Changes remain drafts until you approve them.</p>
+    ${state.articles.length ? `<div class="article-manager-list">${state.articles.map(item => `<article class="article-manager-row"><div><h3>${escapeHtml(item.title)}</h3><p>${escapeHtml(item.category)} · ${escapeHtml(item.date || '')}</p></div><div class="article-manager-actions"><a href="https://arlotech.com.ng/blog/${encodeURIComponent(item.slug)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">View</a><button class="btn btn-primary" type="button" data-edit-article="${escapeHtml(item.slug)}">Edit</button></div></article>`).join('')}</div>` : '<p class="empty-state">No published articles found.</p>'}
+  </section><section class="surface panel"><div class="panel-head"><h2>Drafts awaiting approval</h2><span class="status-tag">${pending.length}</span></div>${proposalListMarkup(pending)}</section></div>`;
 }
 
 function historyMarkup() {
@@ -241,7 +266,16 @@ function historyMarkup() {
 }
 
 function settingsMarkup() {
-  return `<section class="surface placeholder"><h2>Administrator session</h2><p>You are signed in. Article changes require a separate approval before they are published.</p><p><strong>Gemini connection</strong><br>${state.providerConfigured ? 'Configured on this server.' : 'Waiting for server configuration.'}</p><p><strong>Saved Gemini usage</strong><br>${state.usage.totalTokens.toLocaleString()} reported tokens across ${state.usage.trackedResponses.toLocaleString()} AI responses.</p><button class="btn btn-secondary" type="button" data-action="logout">Sign out</button></section>`;
+  return `<div class="settings-layout"><section class="surface panel memory-settings">
+    <div class="eyebrow dark">AI MEMORY</div><h2>What should the assistant remember?</h2>
+    <p>Save your usual writing preferences, project information and standing instructions. These notes are included in new chats and when you continue previous chats.</p>
+    <form id="memory-form"><label for="memory-notes">Saved instructions</label>
+    <textarea id="memory-notes" name="notes" maxlength="4000" rows="9" placeholder="Example: Write naturally, without asterisks, filler, or invented statistics.">${escapeHtml(state.memoryNotes)}</textarea>
+    <div class="editor-actions"><button class="btn btn-primary" type="submit" ${state.busy ? 'disabled' : ''}>Save memory</button><span class="small-note">Stored privately on your server.</span></div></form>
+  </section><section class="surface panel"><h2>Account and AI service</h2><p>Chats and memory stay saved after you sign out. Signing out ends only your login session.</p>
+  <p><strong>Gemini connection:</strong> ${state.providerConfigured ? 'Configured' : 'Not configured'}</p>
+  <p><strong>Reported AI usage:</strong> ${state.usage.totalTokens.toLocaleString()} tokens across ${state.usage.trackedResponses.toLocaleString()} responses.</p>
+  <button class="btn btn-secondary" type="button" data-action="logout">Sign out</button></section></div>`;
 }
 
 function diagnosticsMarkup(section) {
@@ -362,6 +396,53 @@ async function openConversation(id) {
   }
 }
 
+async function saveMemory(form) {
+  if (state.busy) return;
+  state.busy = true;
+  try {
+    const result = await request('/api/memory', {
+      method: 'POST', body: JSON.stringify({ notes: form.elements.notes.value })
+    });
+    state.memoryNotes = String(result.notes || '');
+    state.notice = { type: 'success', text: 'Memory saved for your future AI conversations.' };
+  } catch (error) {
+    state.notice = { type: 'error', text: error.message };
+  } finally {
+    state.busy = false;
+    render();
+  }
+}
+
+async function saveArticleDraft(form) {
+  if (state.busy) return;
+  const body = form.elements.content.value.trim();
+  const content = form.dataset.contentFormat === 'paragraphs'
+    ? body.split(/\n\s*\n/).map(part => part.trim()).filter(Boolean) : body;
+  state.busy = true;
+  try {
+    const saved = await request('/api/manual-proposals', {
+      method: 'POST',
+      body: JSON.stringify({
+        operation: state.editorSlug === '__new__' ? 'create' : 'edit',
+        slug: form.elements.slug.value.trim().toLowerCase(),
+        title: form.elements.title.value.trim(),
+        category: form.elements.category.value.trim(),
+        excerpt: form.elements.excerpt.value.trim(), content
+      })
+    });
+    state.editorSlug = null;
+    state.selectedProposalId = saved.id;
+    state.showFullDraft = true;
+    await refreshData();
+    state.notice = { type: 'success', text: 'Article saved as a draft. Review and approve before publishing.' };
+  } catch (error) {
+    state.notice = { type: 'error', text: error.message };
+  } finally {
+    state.busy = false;
+    render();
+  }
+}
+
 async function boot() {
   render();
   try {
@@ -477,6 +558,14 @@ app.addEventListener('submit', event => {
     const message = event.target.elements.message.value.trim();
     if (message) submitChat(message);
   }
+  if (event.target.id === 'memory-form') {
+    event.preventDefault();
+    saveMemory(event.target);
+  }
+  if (event.target.id === 'blog-editor-form') {
+    event.preventDefault();
+    saveArticleDraft(event.target);
+  }
 });
 
 app.addEventListener('click', async event => {
@@ -493,6 +582,13 @@ app.addEventListener('click', async event => {
   }
   const conversationButton = event.target.closest('[data-conversation]');
   if (conversationButton) { await openConversation(conversationButton.dataset.conversation); return; }
+  const editButton = event.target.closest('[data-edit-article]');
+  if (editButton) {
+    state.editorSlug = editButton.dataset.editArticle;
+    state.notice = null;
+    render();
+    return;
+  }
   const promptButton = event.target.closest('[data-prompt]');
   if (promptButton) {
     const composer = app.querySelector('#message');
@@ -533,6 +629,12 @@ app.addEventListener('click', async event => {
       input.focus();
     }
     return;
+  }
+  if (action === 'new-article') {
+    state.editorSlug = '__new__'; state.notice = null; render(); return;
+  }
+  if (action === 'cancel-editor') {
+    state.editorSlug = null; render(); return;
   }
   if (action === 'menu') state.menuOpen = !state.menuOpen;
   if (action === 'close-menu') state.menuOpen = false;
