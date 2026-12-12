@@ -88,13 +88,18 @@ jobs:
             test -f "$stage/ai-administrator/server.mjs"
             ln -s "$service/node_modules" "$stage/ai-administrator/node_modules"
 
-            # Preserve the cPanel-specific tracked server.mjs addition.
-            # An unmergeable local change blocks release rather than being overwritten.
-            local_patch="$stage/local-server.patch"
-            git -C "$project" diff --binary -- ai-administrator/server.mjs > "$local_patch"
-            if [ -s "$local_patch" ]; then
-              ( cd "$stage" && git apply --check "$local_patch" && git apply "$local_patch" )
-              echo "Preserved the server-specific local customization."
+            # Three-way merge preserves cPanel's one-line tracked customization
+            # without resetting, replacing, or printing its local contents.
+            baseline="$stage/base-server.mjs"
+            git -C "$project" show HEAD:ai-administrator/server.mjs > "$baseline"
+            if ! cmp -s "$baseline" "$service/server.mjs"; then
+              merged="$stage/merged-server.mjs"
+              if ! git merge-file -p "$stage/ai-administrator/server.mjs" "$baseline" "$service/server.mjs" > "$merged"; then
+                echo "The cPanel-specific server change conflicts with the update. Nothing has been deployed."
+                exit 1
+              fi
+              mv "$merged" "$stage/ai-administrator/server.mjs"
+              echo "Preserved the host-specific server customization with a clean three-way merge."
             fi
             "$node" --check "$stage/ai-administrator/server.mjs"
             "$node" --check "$stage/ai-administrator/store.mjs"
