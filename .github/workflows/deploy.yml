@@ -82,12 +82,8 @@ jobs:
           retention-days: 1
 
   deploy:
-    # One owner-authorized release from this exact commit message; other pushes remain verify-only.
-    # Restore the original manual-only condition after the release completes.
-    if: >-
-      github.ref == 'refs/heads/main' &&
-      (github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'push' && github.event.head_commit.message == 'release-arlotech-portrait-20261212'))
+    # Production release is explicit; merging a PR must never deploy automatically.
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     needs: verify
     runs-on: ubuntu-latest
     permissions:
