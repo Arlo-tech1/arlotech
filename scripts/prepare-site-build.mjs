@@ -68,7 +68,7 @@ export async function prepareSiteBuild({ root = process.cwd(), output = resolve(
   // Also remove obsolete assets if they arrived through public/.
   for (const path of removedLegacyAssets) await rm(join(output, path), { force: true });
 
-  for (const file of ['.htaccess', 'robots.txt', 'sitemap.xml', 'legacy-admin.html']) {
+  for (const file of ['.htaccess', 'robots.txt', 'sitemap.xml', 'seo-router.php', 'legacy-admin.html']) {
     await copyFile(join(root, file), join(output, file));
   }
 
