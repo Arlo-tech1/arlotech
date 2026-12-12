@@ -168,6 +168,7 @@ if ($method === 'POST') {
             'excerpt' => $input['excerpt'] ?? '',
             'category' => $input['category'] ?? 'Web Design',
             'date' => $input['date'] ?? date('F j, Y'),
+            'updated_at' => gmdate('c'),
             'readTime' => $input['readTime'] ?? '5 min read',
             'author' => $input['author'] ?? 'Christopher Segun Ekundayo',
             'featured' => $input['featured'] ?? false,
@@ -216,6 +217,7 @@ if ($method === 'PUT') {
                 }
                 if (isset($input['content'])) $post['content'] = $input['content'];
                 if (array_key_exists('image', $input)) $post['image'] = $input['image'];
+                $post['updated_at'] = gmdate('c');
                 $found = true;
                 break;
             }
