@@ -134,5 +134,16 @@ jobs:
               near:[old[prefix-2]?.includes('status')?'status':'other',old[prefix-1]?.includes('sendJson')?'response':'other',old[prefix]?.includes('sendJson')?'response':'other']};
             console.log('SERVER_HANDLER_SHAPE '+JSON.stringify(shape));
             console.log('SERVER_LOCAL_LINE_CLASSIFICATION '+JSON.stringify(localShape));
+            const patterns={
+              conditionalErrorConsole:/^\s*if\s*\(\s*status\s*>=\s*500\s*\)\s*console\.(?:error|warn|log)\(error\.message\);\s*$/.test(added),
+              conditionalErrorNoTerminator:/^\s*if\s*\(\s*status\s*>=\s*500\s*\)\s*console\.(?:error|warn|log)\(error\.message\)\s*$/.test(added),
+              conditionalPrint:/^\s*if\s*\(.*status.*\)\s*console\.\w+\(.*error.*\);?\s*$/.test(added),
+              startsWithIf:/^\s*if\s*\(/.test(added),
+              containsErrorMessage:/\berror\.message\b/.test(added),
+              containsConsole:/console\.(?:error|warn|log)/.test(added),
+              containsUnsafeRequestData:/\b(req|headers|password|token|cookie|secret)\b/i.test(added)
+            };
+            console.log('SERVER_LOCAL_LOG_SHAPE '+JSON.stringify(patterns));
+
             NODE
             echo "Audit completed; no files or services modified."
