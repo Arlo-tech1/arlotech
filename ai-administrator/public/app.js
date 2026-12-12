@@ -2,6 +2,7 @@ const app = document.getElementById('app');
 const sections = [
   ['overview', 'Overview', 'home'],
   ['assistant', 'AI Assistant', 'chat'],
+  ['chats', 'Saved Chats', 'history'],
   ['blog', 'Blog Manager', 'article'],
   ['website', 'Website Toolkit', 'layout'],
   ['code', 'Code & Deploys', 'code'],
@@ -36,7 +37,10 @@ const state = {
   diagnosticsLoading: false,
   diagnosticsError: null,
   messages: [],
+  conversations: [],
   conversationId: null,
+  memoryNotes: '',
+  editorSlug: null,
   selectedProposalId: null,
   selectedArticleSlug: null,
   showFullDraft: false,
@@ -114,7 +118,7 @@ function renderShell() {
   app.innerHTML = `<div class="app-shell">
     <aside class="sidebar ${state.menuOpen ? 'open' : ''}" id="sidebar">${brand()}
       <nav class="nav" aria-label="Administrator navigation">${sections.map(([id, label, symbol]) => `<button type="button" class="nav-item ${state.section === id ? 'active' : ''}" data-section="${id}" ${state.section === id ? 'aria-current="page"' : ''}>${icon(symbol)}<span>${label}</span></button>`).join('')}</nav>
-      <div class="sidebar-footer">Arlotech Digital Solutions<br><a href="https://arlotech.com.ng" target="_blank" rel="noopener noreferrer">View website ↗</a></div>
+      <div class="sidebar-footer">Arlotech Digital Solutions<br><a href="https://arlotech.com.ng" target="_blank" rel="noopener noreferrer">View website</a></div>
     </aside>
     <div class="backdrop ${state.menuOpen ? 'open' : ''}" data-action="close-menu"></div>
     <div class="main-column"><header class="topbar"><div class="topbar-left"><button class="menu-button" type="button" data-action="menu" aria-label="Open menu" aria-expanded="${state.menuOpen}">☰</button><span class="topbar-title">AI Workspace</span></div><div class="topbar-right"><span class="workspace-status"><span class="status-dot"></span>Private workspace</span><div class="admin-chip"><span class="admin-avatar" aria-hidden="true">A</span><span>Administrator</span></div><button class="btn btn-secondary" type="button" data-action="logout">Sign out</button></div></header>
@@ -129,8 +133,9 @@ function renderShell() {
 function sectionDescription() {
   return {
     overview: 'Your blog content and recent administrator actions at a glance.',
-    assistant: 'Describe an article you want to create or improve. Review every draft before publishing.',
-    blog: 'Review published articles and drafts awaiting approval.',
+    assistant: 'Continue a saved chat, ask questions, or prepare an article for review.',
+    chats: 'Open an earlier AI conversation and continue where you stopped.',
+    blog: 'Create and edit articles, then approve changes before publishing.',
     website: 'Read-only website checks, important pages and safe publishing shortcuts.',
     code: 'Use the connected source repository and deployment history with review first.',
     errors: 'Review issues found by checks of the local website files.',
@@ -145,6 +150,7 @@ function sectionMarkup() {
   switch (state.section) {
     case 'overview': return overviewMarkup();
     case 'assistant': return assistantMarkup();
+    case 'chats': return savedChatsMarkup();
     case 'blog': return blogMarkup();
     case 'errors': return diagnosticsMarkup('errors');
     case 'seo': return diagnosticsMarkup('seo');
@@ -167,7 +173,26 @@ function assistantMarkup() {
   const selected = pending.find(item => item.id === state.selectedProposalId) || pending[0];
   return `<div class="grid-assistant"><section class="surface chat-panel"><div class="chat-head"><h2>Conversation</h2><button class="btn-link" type="button" data-action="new-chat">New conversation</button></div>${state.providerConfigured ? '' : '<div class="notice info provider-notice">Gemini is not configured on this server yet. Article review and history are available.</div>'}<div class="chat-log" role="log" aria-label="Conversation messages">${conversationMarkup()}</div><form class="composer" id="chat-form"><label class="sr-only" for="message">Message the AI Assistant</label><textarea id="message" name="message" maxlength="4000" placeholder="Ask about your website, articles or SEO…" ${state.providerConfigured ? 'required' : 'disabled'}></textarea><button class="btn btn-primary" type="submit" ${state.busy || !state.providerConfigured ? 'disabled' : ''}>${state.busy ? 'Working…' : 'Send'}</button></form></section>
     <div class="side-stack"><section class="surface panel"><div class="panel-head"><h2>${selected ? 'Draft for review' : 'No draft to review'}</h2>${pending.length > 1 ? `<span class="status-tag">${pending.length} pending</span>` : ''}</div>${selected ? draftMarkup(selected) : '<p class="empty-state">Ask the assistant to draft or revise an article. A proposed draft will appear here.</p>'}</section>
-    <section class="surface panel"><div class="panel-head"><h2>Recent actions</h2><button class="btn-link" type="button" data-section="history">View all</button></div>${activityMarkup(4)}</section></div></div>`;
+    <section class="surface panel"><div class="panel-head"><h2>Recent chats</h2><button class="btn-link" type="button" data-section="chats">All chats</button></div>${chatListMarkup(4)}</section></div></div>`;
+}
+
+function chatListMarkup(limit = 60) {
+  if (!state.conversations.length) return '<p class="empty-state">Your saved conversations will appear here after you send a message.</p>';
+  return '<div class="saved-chat-list">' + state.conversations.slice(0, limit).map(item =>
+    '<button type="button" data-conversation="' + escapeHtml(item.id) + '" class="saved-chat-button ' + (state.conversationId === item.id ? 'selected' : '') + '">' +
+      '<span class="chat-title">' + escapeHtml(item.title || 'Untitled conversation') + '</span>' +
+      '<span class="chat-date">' + escapeHtml(dateLabel(item.updatedAt)) + ' · ' + Number(item.messageCount || 0) + ' messages</span>' +
+    '</button>'
+  ).join('') + '</div>';
+}
+
+function savedChatsMarkup() {
+  return '<div class="saved-chats-page"><section class="surface panel saved-chat-panel">' +
+    '<div class="panel-head"><div><h2>Continue a conversation</h2><p class="panel-subtitle">Select a saved chat to reopen it with all previous messages.</p></div>' +
+    '<button type="button" class="btn btn-primary" data-action="new-chat">New chat</button></div>' +
+    chatListMarkup() + '</section><section class="surface panel saved-memory-hint"><h2>Saved memory</h2>' +
+    '<p>Keep important instructions and preferences available across chats.</p>' +
+    '<button class="btn btn-secondary" type="button" data-section="settings">Memory settings</button></section></div>';
 }
 
 function conversationMarkup() {
