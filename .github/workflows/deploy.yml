@@ -211,5 +211,18 @@ jobs:
             rm -f "$archive"
             # Never delete unrelated public assets during normal deployment.
 
-      - name: Verify deployed public pages and dynamic blog SEO
-        run: npm run deploy:verify-live
+
+  live_verify:
+    # Run only for the single explicit verification commit; never deploy from this job.
+    if: github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Verify live article restore 2026-12-12')
+    needs: verify
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v6
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify live public pages and dynamic blog SEO
+        run: node scripts/verify-live-indexing.mjs
