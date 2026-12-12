@@ -242,7 +242,7 @@ test('saved chat list, memory notes, and manual blog drafts require signed-in ac
   assert.equal((await created.json()).status, 'pending');
 });
 
-test('Gemini-suggested query automatically searches real photographs but does not choose a cover', async t => {
+test('Gemini photo keywords remain editable without any automatic stock API request', async t => {
   const queries = [];
   const provider = { async generate() {
     return {
@@ -256,7 +256,7 @@ test('Gemini-suggested query automatically searches real photographs but does no
       tokens: 10
     };
   } };
-  const realPhotos = [{ fileTitle: 'File:Responsive.jpg', sourceUrl: 'https://commons.wikimedia.org/wiki/File:Responsive.jpg', license: 'CC BY 4.0' }];
+  const realPhotos = [];
   const app = await testServer(t, { provider, imageSearch: async query => { queries.push(query); return realPhotos; } });
   const login = await app.post('/api/login', { password });
   const cookie = login.headers.get('set-cookie').split(';')[0];
@@ -266,8 +266,8 @@ test('Gemini-suggested query automatically searches real photographs but does no
   });
   assert.equal(response.status, 200);
   const result = await response.json();
-  assert.deepEqual(queries, ['responsive website displayed on smartphone']);
-  assert.equal(result.suggestedImages[0].fileTitle, 'File:Responsive.jpg');
+  assert.deepEqual(queries, []);
+  assert.deepEqual(result.suggestedImages, []);
   assert.equal(result.proposal.status, 'pending');
   assert.equal(result.proposal.image, undefined);
   assert.equal(result.proposal.photoSearchQuery, 'responsive website displayed on smartphone');
