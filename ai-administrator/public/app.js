@@ -3,11 +3,11 @@ const sections = [
   ['overview', 'Overview', 'home'],
   ['assistant', 'AI Assistant', 'chat'],
   ['blog', 'Blog Manager', 'article'],
-  ['website', 'Website Editor', 'layout'],
-  ['code', 'Code Assistant', 'code'],
+  ['website', 'Website Toolkit', 'layout'],
+  ['code', 'Code & Deploys', 'code'],
   ['errors', 'Error Monitor', 'alert'],
   ['seo', 'SEO & Performance', 'chart'],
-  ['media', 'Media Manager', 'image'],
+  ['media', 'Media & Uploads', 'image'],
   ['history', 'Version History', 'history'],
   ['settings', 'Settings', 'settings']
 ];
@@ -88,17 +88,17 @@ async function request(path, options = {}) {
 }
 
 function brand() {
-  return `<a class="brand" href="#assistant" data-section="assistant" aria-label="Arlotech AI Administrator home"><img src="/favicon.svg" alt=""><span>Arlotech<small>AI Administrator</small></span></a>`;
+  return `<a class="brand" href="#assistant" data-section="assistant" aria-label="Arlotech AI workspace home"><img src="/favicon.svg" alt=""><span>Arlotech<small>AI Workspace</small></span></a>`;
 }
 
 function renderLogin() {
   app.innerHTML = `<div class="login-screen">
-    <div class="login-art">${brand()}<div><h1>Manage your website with clarity.</h1><p>Plan content, review proposed changes, and keep a record of every action in one workspace.</p></div></div>
+    <div class="login-art">${brand()}<div><div class="eyebrow">ARLOTECH / PRIVATE WORKSPACE</div><h1>Shape better ideas.<br><em>Stay in control.</em></h1><p>Plan, inspect, draft, approve and track your site from one carefully managed workspace.</p></div></div>
     <div class="login-form-wrap"><form class="login-form" id="login-form">
-      <h2>Sign in</h2><p>Enter your administrator password to continue.</p>
+      <div class="eyebrow dark">SECURE ACCESS</div><h2>Welcome back.</h2><p>Sign in to manage your Arlotech workspace.</p>
       ${noticeMarkup()}
       <label class="label" for="password">Administrator password</label>
-      <input class="input" id="password" name="password" type="password" autocomplete="current-password" required>
+      <div class="password-field"><input class="input" id="password" name="password" type="password" autocomplete="current-password" required><button class="password-toggle" type="button" data-action="toggle-password" aria-label="Show password">Show</button></div>
       <button class="btn btn-primary" type="submit" ${state.busy ? 'disabled' : ''}>${state.busy ? 'Signing in…' : 'Sign in'}</button>
       <p class="small-note">Your session is protected and expires when you sign out or it times out.</p>
     </form></div>
@@ -117,7 +117,7 @@ function renderShell() {
       <div class="sidebar-footer">Arlotech Digital Solutions<br><a href="https://arlotech.com.ng" target="_blank" rel="noopener noreferrer">View website ↗</a></div>
     </aside>
     <div class="backdrop ${state.menuOpen ? 'open' : ''}" data-action="close-menu"></div>
-    <div class="main-column"><header class="topbar"><div class="topbar-left"><button class="menu-button" type="button" data-action="menu" aria-label="Open menu" aria-expanded="${state.menuOpen}">☰</button><span class="topbar-title">Arlotech AI Administrator</span></div><div class="topbar-right"><div class="admin-chip"><span class="admin-avatar" aria-hidden="true">A</span><span>Administrator</span></div><button class="btn btn-secondary" type="button" data-action="logout">Sign out</button></div></header>
+    <div class="main-column"><header class="topbar"><div class="topbar-left"><button class="menu-button" type="button" data-action="menu" aria-label="Open menu" aria-expanded="${state.menuOpen}">☰</button><span class="topbar-title">AI Workspace</span></div><div class="topbar-right"><span class="workspace-status"><span class="status-dot"></span>Private workspace</span><div class="admin-chip"><span class="admin-avatar" aria-hidden="true">A</span><span>Administrator</span></div><button class="btn btn-secondary" type="button" data-action="logout">Sign out</button></div></header>
       <main class="main"><div class="page-intro"><h1>${title}</h1><p>${sectionDescription()}</p></div>${noticeMarkup()}${sectionMarkup()}</main>
     </div>
   </div>
@@ -131,11 +131,11 @@ function sectionDescription() {
     overview: 'Your blog content and recent administrator actions at a glance.',
     assistant: 'Describe an article you want to create or improve. Review every draft before publishing.',
     blog: 'Review published articles and drafts awaiting approval.',
-    website: 'Inspect the public website while visual editing is being prepared.',
-    code: 'Code changes will appear here after the source repository is connected.',
+    website: 'Read-only website checks, important pages and safe publishing shortcuts.',
+    code: 'Use the connected source repository and deployment history with review first.',
     errors: 'Review issues found by checks of the local website files.',
     seo: 'Review local metadata, link, and asset checks for the website.',
-    media: 'Media management will appear here after upload access is connected.',
+    media: 'Access the existing website media tools without exposing server files.',
     history: 'Review proposals, publication events, and available rollbacks.',
     settings: 'Account and AI service information for this administrator session.'
   }[state.section];
@@ -150,7 +150,7 @@ function sectionMarkup() {
     case 'seo': return diagnosticsMarkup('seo');
     case 'history': return historyMarkup();
     case 'settings': return settingsMarkup();
-    default: return plannedMarkup();
+    default: return toolkitMarkup();
   }
 }
 
@@ -165,13 +165,13 @@ function overviewMarkup() {
 function assistantMarkup() {
   const pending = state.proposals.filter(item => item.status === 'pending');
   const selected = pending.find(item => item.id === state.selectedProposalId) || pending[0];
-  return `<div class="grid-assistant"><section class="surface chat-panel"><div class="chat-head"><h2>Conversation</h2><button class="btn-link" type="button" data-action="new-chat">New conversation</button></div>${state.providerConfigured ? '' : '<div class="notice info provider-notice">Gemini is not configured on this server yet. Article review and history are available.</div>'}<div class="chat-log" role="log" aria-label="Conversation messages">${conversationMarkup()}</div><form class="composer" id="chat-form"><label class="sr-only" for="message">Message the AI Assistant</label><textarea id="message" name="message" maxlength="4000" placeholder="Ask about your blog or describe an article…" ${state.providerConfigured ? 'required' : 'disabled'}></textarea><button class="btn btn-primary" type="submit" ${state.busy || !state.providerConfigured ? 'disabled' : ''}>${state.busy ? 'Working…' : 'Send'}</button></form></section>
+  return `<div class="grid-assistant"><section class="surface chat-panel"><div class="chat-head"><h2>Conversation</h2><button class="btn-link" type="button" data-action="new-chat">New conversation</button></div>${state.providerConfigured ? '' : '<div class="notice info provider-notice">Gemini is not configured on this server yet. Article review and history are available.</div>'}<div class="chat-log" role="log" aria-label="Conversation messages">${conversationMarkup()}</div><form class="composer" id="chat-form"><label class="sr-only" for="message">Message the AI Assistant</label><textarea id="message" name="message" maxlength="4000" placeholder="Ask about your website, articles or SEO…" ${state.providerConfigured ? 'required' : 'disabled'}></textarea><button class="btn btn-primary" type="submit" ${state.busy || !state.providerConfigured ? 'disabled' : ''}>${state.busy ? 'Working…' : 'Send'}</button></form></section>
     <div class="side-stack"><section class="surface panel"><div class="panel-head"><h2>${selected ? 'Draft for review' : 'No draft to review'}</h2>${pending.length > 1 ? `<span class="status-tag">${pending.length} pending</span>` : ''}</div>${selected ? draftMarkup(selected) : '<p class="empty-state">Ask the assistant to draft or revise an article. A proposed draft will appear here.</p>'}</section>
     <section class="surface panel"><div class="panel-head"><h2>Recent actions</h2><button class="btn-link" type="button" data-section="history">View all</button></div>${activityMarkup(4)}</section></div></div>`;
 }
 
 function conversationMarkup() {
-  if (!state.messages.length) return `<div class="chat-empty"><div class="list-icon" aria-hidden="true">✦</div><h3>What would you like to work on?</h3><p>Ask about your published articles or request a complete draft. You decide whether a draft goes live.</p>${state.providerConfigured ? '<div class="prompt-buttons"><button type="button" data-prompt="List my current blog articles">List my articles</button><button type="button" data-prompt="Draft a blog article about modern web development for Arlotech customers">Draft a new article</button></div>' : ''}</div>`;
+  if (!state.messages.length) return `<div class="chat-empty"><div class="list-icon" aria-hidden="true">✦</div><h3>What would you like to work on?</h3><p>Review your website structure, find an article or plan a new one. Every proposed change stays a draft until you approve it.</p>${state.providerConfigured ? '<div class="prompt-buttons"><button type="button" data-prompt="List my current blog articles">List my articles</button><button type="button" data-prompt="Draft a practical blog article about modern web development for Arlotech customers">Draft an article</button><button type="button" data-prompt="Inspect the public Arlotech website structure and explain the main pages">Inspect site structure</button></div>' : ''}</div>`;
   return state.messages.map(message => `<div class="message ${message.role === 'user' ? 'user' : 'assistant'}"><div class="avatar" aria-hidden="true">${message.role === 'user' ? 'A' : '✦'}</div><div class="bubble">${escapeHtml(message.text)}</div></div>`).join('');
 }
 
@@ -231,13 +231,24 @@ function diagnosticsMarkup(section) {
       <section class="surface panel"><div class="panel-head"><h2>${title}</h2><span class="list-meta">Checked ${escapeHtml(dateLabel(report.checkedAt))}</span></div>${visibleFindings.length ? `<ul class="list findings-list">${visibleFindings.map(item => `<li class="list-row"><span class="finding-severity ${escapeHtml(item.severity)}">${escapeHtml(item.severity || 'info')}</span><span class="list-main"><span class="list-title">${escapeHtml(item.message || item.code)}</span><span class="list-meta">${escapeHtml(item.path || '')}${item.evidence ? ` · ${escapeHtml(item.evidence)}` : ''}</span></span></li>`).join('')}</ul>` : `<p class="empty-state">${section === 'errors' ? 'The local file checks found no confirmed or suspected issues.' : 'The local file checks found no findings.'}</p>`}</section>` : `<section class="surface panel"><p class="empty-state">${state.diagnosticsLoading ? 'Checking local site files…' : 'Run checks to inspect the local site files.'}</p></section>`}`;
 }
 
-function plannedMarkup() {
-  const details = {
-    website: ['Visual editing', 'This area will show isolated website changes and previews when the editable source and deployment route are connected.'],
-    code: ['Code review workspace', 'Source inspection, patch proposals, and build results will appear here when the editable repository is connected.'],
-    media: ['Media library', 'This area needs an authorized upload service before you can manage website media.']
-  }[state.section];
-  return `<section class="surface placeholder"><h2>${details[0]}</h2><p>${details[1]}</p>${state.section === 'website' ? '<a class="btn btn-secondary" href="https://arlotech.com.ng" target="_blank" rel="noopener noreferrer">Open website ↗</a>' : ''}</section>`;
+function toolkitMarkup() {
+  if (state.section === 'website') {
+    const findings = Array.isArray(state.diagnostics?.findings) ? state.diagnostics.findings : [];
+    const summary = state.diagnostics?.summary || {};
+    return `<div class="section-grid"><section class="surface panel toolkit-panel">
+      <div class="eyebrow dark">WEBSITE OPERATIONS</div><h2>Public site, at a glance.</h2>
+      <p>Use the links below to inspect your live pages. File checks are read-only; publishing and visual editing are not enabled in this workspace.</p>
+      <div class="toolkit-links"><a href="https://arlotech.com.ng/" target="_blank" rel="noopener noreferrer">Open website ↗</a><a href="https://arlotech.com.ng/blog" target="_blank" rel="noopener noreferrer">View journal ↗</a><a href="https://arlotech.com.ng/client-reviews" target="_blank" rel="noopener noreferrer">Client reviews ↗</a><a href="https://arlotech.com.ng/admin" target="_blank" rel="noopener noreferrer">Website CMS ↗</a></div>
+    </section><section class="surface panel toolkit-panel">
+      <div class="panel-head"><h2>Local file inspection</h2><span class="status-tag">${state.diagnostics ? 'Available' : 'Not run'}</span></div>
+      <p>Checks metadata, missing assets, links and SEO signals in website files. This is not live browser monitoring.</p>
+      ${state.diagnostics ? `<div class="toolkit-metrics"><span><strong>${Number(summary.pagesChecked || 0)}</strong> Pages</span><span><strong>${findings.length}</strong> Findings</span></div>` : ''}
+      ${state.diagnosticsError ? `<p class="notice error">${escapeHtml(state.diagnosticsError)}</p>` : ''}
+      <button class="btn btn-primary" type="button" data-action="refresh-diagnostics" ${state.diagnosticsLoading ? 'disabled' : ''}>${state.diagnosticsLoading ? 'Checking…' : 'Run site checks'}</button>
+    </section></div>`;
+  }
+  if (state.section === 'code') return `<section class="surface panel toolkit-panel"><div class="eyebrow dark">CODE & RELEASES</div><h2>Review before you publish.</h2><p>Your website source and deployment runs are available on GitHub. Code editing and automated publishing from this panel are not enabled; use a reviewed pull request and a verified release.</p><div class="toolkit-links"><a href="https://github.com/Arlo-tech1/arlotech" target="_blank" rel="noopener noreferrer">Open repository ↗</a><a href="https://github.com/Arlo-tech1/arlotech/actions" target="_blank" rel="noopener noreferrer">View build checks ↗</a></div></section>`;
+  return `<section class="surface panel toolkit-panel"><div class="eyebrow dark">MEDIA & UPLOADS</div><h2>Keep your media organised.</h2><p>The integrated media browser is not connected yet. Use the existing website CMS for article cover uploads. Nothing is uploaded or deleted from this workspace.</p><div class="toolkit-links"><a href="https://arlotech.com.ng/admin" target="_blank" rel="noopener noreferrer">Open website CMS ↗</a><a href="https://arlotech.com.ng/blog" target="_blank" rel="noopener noreferrer">Review published articles ↗</a></div></section>`;
 }
 
 async function loadDiagnostics() {
@@ -301,7 +312,7 @@ async function boot() {
     if (state.authenticated) {
       await restoreConversation();
       await refreshData();
-      if (['errors', 'seo'].includes(state.section)) await loadDiagnostics();
+      if (['errors', 'seo', 'website'].includes(state.section)) await loadDiagnostics();
     } else render();
   } catch (error) {
     state.notice = { type: 'error', text: error.message };
@@ -322,7 +333,7 @@ async function submitLogin(password) {
     state.section = 'assistant';
     await restoreConversation();
     await refreshData();
-    if (['errors', 'seo'].includes(state.section)) await loadDiagnostics();
+    if (['errors', 'seo', 'website'].includes(state.section)) await loadDiagnostics();
   } catch (error) {
     state.notice = { type: 'error', text: error.message };
     render();
@@ -415,7 +426,7 @@ app.addEventListener('click', async event => {
     state.notice = null;
     location.hash = state.section;
     render();
-    if (['errors', 'seo'].includes(state.section) && !state.diagnostics) loadDiagnostics();
+    if (['errors', 'seo', 'website'].includes(state.section) && !state.diagnostics) loadDiagnostics();
     return;
   }
   const promptButton = event.target.closest('[data-prompt]');
@@ -447,6 +458,18 @@ app.addEventListener('click', async event => {
   }
   const action = event.target.closest('[data-action]')?.dataset.action;
   if (!action) return;
+  if (action === 'toggle-password') {
+    const input = app.querySelector('#password');
+    const button = app.querySelector('.password-toggle');
+    if (input && button) {
+      const showing = input.type === 'password';
+      input.type = showing ? 'text' : 'password';
+      button.textContent = showing ? 'Hide' : 'Show';
+      button.setAttribute('aria-label', showing ? 'Hide password' : 'Show password');
+      input.focus();
+    }
+    return;
+  }
   if (action === 'menu') state.menuOpen = !state.menuOpen;
   if (action === 'close-menu') state.menuOpen = false;
   if (action === 'toggle-content') state.showFullDraft = !state.showFullDraft;
@@ -479,7 +502,7 @@ window.addEventListener('hashchange', () => {
   if (sections.some(([id]) => id === section) && section !== state.section) {
     state.section = section;
     render();
-    if (['errors', 'seo'].includes(state.section) && !state.diagnostics) loadDiagnostics();
+    if (['errors', 'seo', 'website'].includes(state.section) && !state.diagnostics) loadDiagnostics();
   }
 });
 

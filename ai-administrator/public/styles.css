@@ -254,3 +254,69 @@ a { color: inherit; }
 .blog-manager-note{margin:0 0 18px;padding:14px 17px;border-left:3px solid var(--ocean);background:#eaf3f5;color:#244751;font-size:.91rem;line-height:1.55}
 .admin-article-link{color:#006989;text-decoration:underline;text-underline-offset:3px}
 @media(max-width:760px){.topbar-title{display:inline;font-size:.86rem}.topbar-right .admin-chip{display:none}.blog-manager-note{font-size:.86rem}}
+
+/* 2026 Arlotech workspace refresh — retains native, accessible HTML controls. */
+:root { --navy:#102830; --navy-soft:#183b45; --gold:#006989; --gold-hover:#005773; --ink:#12282f; --muted:#52646a; --line:#dae5e9; --page:#f4f8f8; --surface:#fff; }
+html{scroll-behavior:smooth}
+body{background:var(--page)}
+.login-screen{background:#fff}
+.login-art{position:relative;overflow:hidden;background:radial-gradient(ellipse at 79% 28%,rgba(20,129,157,.42),transparent 40%),radial-gradient(ellipse at 12% 91%,rgba(30,119,141,.25),transparent 35%),#0d252e}
+.login-art:after{content:"";position:absolute;width:460px;height:460px;border:1px solid rgba(255,255,255,.12);border-radius:50%;right:-125px;bottom:-180px;pointer-events:none}
+.login-art>div{position:relative;z-index:1}
+.login-art h1{font-size:clamp(3rem,5.5vw,6.1rem);line-height:1.035;font-weight:600}
+.login-art h1 em{font-style:normal;color:#91d4df}
+.login-art p{font-size:1.07rem;color:#c8dce0}
+.eyebrow{font-size:.72rem;letter-spacing:.18em;text-transform:uppercase;font-weight:800;color:#8ccbd8;margin:0 0 24px}
+.eyebrow.dark{color:var(--gold);margin:0 0 12px}
+.login-form-wrap{background:radial-gradient(circle at 100% 0%,#eaf5f7,transparent 50%),#fff}
+.login-form{max-width:410px}
+.login-form h2{font-size:clamp(2.3rem,3vw,3rem)}
+.password-field{position:relative}
+.password-field .input{padding-right:76px}
+.password-toggle{position:absolute;right:8px;top:50%;transform:translateY(-50%);border:0;border-radius:8px;padding:8px 10px;background:#edf5f7;color:var(--gold);font-weight:800;font-size:.78rem}
+.password-toggle:hover{background:#dceff2}
+.brand{font-size:1.2rem;font-weight:800;letter-spacing:-.05em}
+.brand img{width:42px;height:42px;object-fit:contain;background:#fff;border-radius:12px;padding:5px}
+.brand small{letter-spacing:.06em;text-transform:uppercase;font-size:.64rem;font-weight:700}
+.app-shell{grid-template-columns:256px minmax(0,1fr)}
+.sidebar{background:linear-gradient(160deg,#0b252d 0%,#14343e 64%,#0f2730 100%);border-right:1px solid rgba(0,105,137,.24)}
+.nav-item{border-radius:12px;transition:background .16s ease,color .16s ease}
+.nav-item.active{background:#d9f0f3!important;color:#06475b!important;box-shadow:inset 3px 0 0 #0583a3}
+.nav-item:hover:not(.active){background:#24515f}
+.topbar{background:rgba(255,255,255,.96);height:76px;box-shadow:0 1px 0 rgba(17,54,64,.02)}
+.topbar-title{font-weight:800;letter-spacing:-.03em}
+.workspace-status{display:inline-flex;align-items:center;gap:8px;color:#507078;font-size:.73rem;font-weight:700;white-space:nowrap}
+.status-dot{width:7px;height:7px;border-radius:50%;background:#0e8d7a;box-shadow:0 0 0 4px #e0f4ee}
+.main{max-width:1460px}
+.page-intro{padding:6px 0 10px}
+.page-intro h1{font-size:clamp(2.2rem,3.2vw,3.3rem);font-weight:650}
+.surface{border-radius:19px;box-shadow:0 12px 34px rgba(17,49,58,.035)}
+.chat-panel{border-radius:21px;min-height:min(730px,calc(100vh - 225px))}
+.chat-head{background:linear-gradient(90deg,#f4fafb,#fff);border-radius:21px 21px 0 0}
+.chat-empty{position:relative}
+.chat-empty .list-icon{height:46px;width:46px;border-radius:15px;background:#e6f4f7;color:var(--gold);font-size:1.35rem}
+.chat-empty h3{font-size:clamp(1.4rem,2vw,1.85rem);font-weight:700}
+.prompt-buttons button{border-radius:999px;padding:11px 14px}
+.message .bubble{border-radius:16px}
+.message.user .bubble{background:#e7f4f6;border-color:#d7eaee}
+.message.assistant .bubble{background:#fff}
+.composer{background:#fbfdfd}
+.composer textarea{border-radius:13px}
+.btn{border-radius:11px}
+.btn-primary{background:#006989;color:#fff;border-color:#006989}
+.btn-primary:hover{background:#005773;border-color:#005773}
+.btn-secondary:hover{border-color:#8ebdca;background:#eff8f9}
+.stat{border-radius:17px}
+.stat strong{color:#0b5266}
+.toolkit-panel{padding:clamp(24px,3vw,34px)}
+.toolkit-panel h2{font-size:clamp(1.35rem,2vw,1.8rem);letter-spacing:-.04em;margin:0 0 12px}
+.toolkit-panel>p{color:var(--muted);line-height:1.7;max-width:63ch}
+.toolkit-links{display:flex;gap:10px;flex-wrap:wrap;margin-top:25px}
+.toolkit-links a{display:inline-flex;padding:11px 15px;border:1px solid #bcd6dd;background:#f3f9fa;color:#07556d;border-radius:999px;font-weight:700;font-size:.85rem;text-decoration:none}
+.toolkit-links a:hover{background:#e1f3f7;border-color:#006989}
+.toolkit-metrics{display:flex;gap:14px;margin:19px 0}
+.toolkit-metrics>span{display:flex;flex-direction:column;gap:4px;min-width:94px;border:1px solid var(--line);border-radius:12px;padding:11px 14px;color:var(--muted);font-size:.81rem}
+.toolkit-metrics strong{font-size:1.5rem;color:var(--ink)}
+@media(max-width:1100px){.workspace-status{display:none}}
+@media(max-width:760px){.sidebar .brand{padding-bottom:25px}.login-art{min-height:250px}.login-art h1{font-size:clamp(2.2rem,9vw,3.25rem)}.login-art .eyebrow{margin-bottom:14px}.login-form-wrap{padding:33px 22px 50px}.topbar{height:66px}.topbar-title{font-size:.94rem}.grid-assistant,.section-grid{gap:16px}.page-intro h1{font-size:2.4rem}.chat-panel{min-height:calc(100dvh - 216px)}.chat-log{min-height:220px;max-height:min(60dvh,540px)}.toolkit-links a{flex:1;justify-content:center;min-width:150px}.stats{gap:10px}.stat{padding:17px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.nav-item{transition:none}}
