@@ -325,9 +325,16 @@ export function createStore({
     },
     async setProposalImage(id, image) {
       if (image !== null) {
-        if (!image || image.provider !== 'Wikimedia Commons' ||
-            typeof image.url !== 'string' || !/^https:\/\/upload\.wikimedia\.org\/[^?#]+(?:\?.*)?$/.test(image.url) ||
-            typeof image.sourceUrl !== 'string' || !/^https:\/\/commons\.wikimedia\.org\/wiki\/File:/i.test(image.sourceUrl) ||
+        const sourceAllowed = image?.provider === 'Wikimedia Commons'
+          ? /^https:\/\/commons\.wikimedia\.org\/wiki\/File:/i.test(image.sourceUrl || '')
+          : image?.provider === 'Pexels'
+            ? /^https:\/\/www\.pexels\.com\/photo\//i.test(image.sourceUrl || '')
+            : image?.provider === 'Openverse'
+              ? /^https:\/\/(?:www\.)?(?:flickr\.com|stocksnap\.io)\/|^https:\/\/commons\.wikimedia\.org\/wiki\/File:/i.test(image.sourceUrl || '')
+              : false;
+        const imageUrlAllowed = typeof image?.url === 'string' &&
+          /^https:\/\/(?:upload\.wikimedia\.org|images\.pexels\.com|live\.staticflickr\.com|cdn\.stocksnap\.io)\//i.test(image.url);
+        if (!image || !sourceAllowed || !imageUrlAllowed ||
             typeof image.license !== 'string' || image.license.length > 50 ||
             typeof image.creator !== 'string' || image.creator.length > 220) {
           throw fail(400, 'Select a verified, properly credited photo.');
