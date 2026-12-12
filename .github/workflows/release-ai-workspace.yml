@@ -33,12 +33,15 @@ jobs:
           node --check ai-administrator/store.mjs
           node --check ai-administrator/blog-assistant.mjs
           node --check ai-administrator/startup.cjs
+          node --check ai-administrator/image-search.mjs
           npm test --prefix ai-administrator
           grep -q 'mobile-button-nav' ai-administrator/public/app.js
           grep -q 'savedChatsMarkup' ai-administrator/public/app.js
           grep -q 'createManualProposal' ai-administrator/store.mjs
           grep -q 'saveMemoryNotes' ai-administrator/store.mjs
-          grep -q '20261212-ui3' ai-administrator/public/index.html
+          grep -q '20261212-ui4' ai-administrator/public/index.html
+          grep -q 'copyDraft' ai-administrator/public/app.js
+          grep -q 'searchWebImages' ai-administrator/image-search.mjs
 
   deploy:
     if: github.ref == 'refs/heads/main'
@@ -66,9 +69,9 @@ jobs:
             test -f "$service/startup.cjs"
             test -d "$service/node_modules"
             test -d "$service/tmp"
-            files="server.mjs store.mjs blog-assistant.mjs public/index.html public/styles.css public/app.js public/favicon.svg"
+            files="server.mjs store.mjs blog-assistant.mjs image-search.mjs public/index.html public/styles.css public/app.js public/favicon.svg"
             for name in $files; do
-              test -f "$service/$name"
+              if [ "$name" != image-search.mjs ]; then test -f "$service/$name"; fi
               test ! -L "$service/$name"
             done
 
@@ -133,9 +136,10 @@ jobs:
             "$node" --check "$stage/ai-administrator/server.mjs"
             "$node" --check "$stage/ai-administrator/store.mjs"
             "$node" --check "$stage/ai-administrator/blog-assistant.mjs"
+            "$node" --check "$stage/ai-administrator/image-search.mjs"
             "$node" --check "$stage/ai-administrator/public/app.js"
             ( cd "$stage/ai-administrator" && "$node" --test )
-            grep -q '20261212-ui3' "$stage/ai-administrator/public/index.html"
+            grep -q '20261212-ui4' "$stage/ai-administrator/public/index.html"
             echo "Server-side staging and tests passed."
 
             # Back up only the files to be replaced, never private chat data or env.
@@ -146,8 +150,10 @@ jobs:
             chmod 700 "$backup"
             for name in $files; do
               mkdir -p "$backup/$(dirname "$name")"
-              cp "$service/$name" "$backup/$name"
-              chmod 600 "$backup/$name"
+              if [ -f "$service/$name" ]; then
+                cp "$service/$name" "$backup/$name"
+                chmod 600 "$backup/$name"
+              fi
             done
             echo "Private backup of the previous application verified."
 
@@ -158,8 +164,12 @@ jobs:
               if [ "$result" -ne 0 ] && [ "$changed" = yes ]; then
                 echo "Release health check failed. Restoring previous application files."
                 for name in $files; do
-                  cp "$backup/$name" "$service/$name"
-                  chmod 644 "$service/$name"
+                  if [ -f "$backup/$name" ]; then
+                    cp "$backup/$name" "$service/$name"
+                    chmod 644 "$service/$name"
+                  else
+                    rm -f "$service/$name"
+                  fi
                 done
                 touch "$service/tmp/restart.txt"
               fi
@@ -200,12 +210,12 @@ jobs:
               test "$expected" = "$actual"
               echo "Verified live UI asset: $name"
             done
-            for name in server.mjs store.mjs blog-assistant.mjs; do
+            for name in server.mjs store.mjs blog-assistant.mjs image-search.mjs; do
               cmp "$stage/ai-administrator/$name" "$service/$name"
               echo "Verified installed service module: $name"
             done
             # Confirm private routes remain authentication protected.
-            for route in conversations memory manual-proposals; do
+            for route in conversations memory manual-proposals images/search; do
               status=$(curl --silent --max-time 8 --output /dev/null --write-out '%{http_code}' "https://assistant.arlotech.com.ng/api/$route" || true)
               test "$status" = 401
             done
