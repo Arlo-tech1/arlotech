@@ -40,6 +40,9 @@ ErrorDocument 404 /seo-pages/not-found.html
   RewriteRule (^|/)\.(?!well-known(?:/|$)) - [F,L]
   RewriteRule ^(?:src|scripts|tests|node_modules|site-build|ai-administrator)(?:/|$) - [F,L,NC]
   RewriteRule ^(?:package(?:-lock)?[.]json|vite[.]config[.][a-z]+|README(?:[.]md)?|DEPLOYMENT[.]md|.*[.](?:zip|tar|tgz|sql|log))$ - [F,L,NC]
+  # The SEO router is only callable through internal rewrites, not directly.
+  RewriteCond %{THE_REQUEST} \s/+seo-router[.]php(?:[?\s]) [NC]
+  RewriteRule ^seo-router[.]php$ - [F,L]
 
   # One production hostname and HTTPS URL for each page.
   RewriteCond %{HTTP_HOST} ^(?:www\.)?arlotech\.com\.ng$ [NC]
@@ -55,6 +58,12 @@ ErrorDocument 404 /seo-pages/not-found.html
   RewriteRule ^seo-pages/(?!not-found\.html$) /%1 [R=301,L,NE]
   RewriteRule ^legacy-admin\.html$ /admin [R=301,L]
   RewriteRule ^((?:about|services|work|process|infrastructure|blog|contact|reviews|client-reviews|admin|privacy|terms)(?:/[^/.]+)?)/$ /$1 [R=301,L,NE]
+
+  # The server-owned CMS is authoritative for live blog discovery.
+  # New posts get a sitemap entry and crawlable metadata without a rebuild.
+  RewriteRule ^sitemap[.]xml$ /seo-router.php?mode=sitemap [L]
+  RewriteRule ^blog/?$ /seo-router.php?mode=index [L]
+  RewriteRule ^blog/([^/.]+)$ /seo-router.php?mode=article&slug=$1 [B,L]
 
   # Serve route-specific metadata so search engines see the correct canonical before JavaScript runs
   RewriteRule ^about/?$ /seo-pages/about.html [L]
