@@ -28,6 +28,7 @@ test('SEO sitemap and initial article HTML reflect only published CMS posts', { 
   await writeFile(join(root, 'seo-pages/blog.html'), template);
   const staticArticle = template
     .replace('<title>Home | Arlotech</title>', '<title>Restored public article | Arlotech</title>')
+    .replace('href="https://arlotech.com.ng/"', 'href="https://arlotech.com.ng/blog/restored-public-article"')
     .replace('https://arlotech.com.ng/', 'https://arlotech.com.ng/blog/restored-public-article')
     .replace('Home', 'Restored article')
     .replace('<div id="root"></div>', '<div id="root"><main><h1>Restored public article</h1><p>Public static content.</p></main></div>');
