@@ -1,0 +1,1 @@
+One-time production release approved by the repository owner on 12 December 2026 to restore the published December 11 online-store article and sitemap route. The workflow gate only accepts the exact authorized commit subject and is reverted immediately after the deployment job starts.
