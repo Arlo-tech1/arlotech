@@ -75,7 +75,7 @@ function listFrom(response, name) {
 
 async function request(path, options = {}) {
   const headers = { Accept: 'application/json' };
-  if (options.body) headers['Content-Type'] = 'application/json';
+  if (options.body && !(options.body instanceof Blob)) headers['Content-Type'] = 'application/json';
   if (options.method && options.method !== 'GET' && path !== '/api/login' && state.csrfToken) {
     headers['X-CSRF-Token'] = state.csrfToken;
   }
@@ -257,8 +257,10 @@ function draftCoverMarkup(proposal) {
   if (selected) {
     html += '<div class="selected-photo"><img loading="lazy" src="' + escapeHtml(selected) + '" alt="' + escapeHtml(proposal.draft?.imageAlt || 'Article cover') + '"><p>' + escapeHtml(credit) + ' · ' + escapeHtml(proposal.draft?.imageLicense || '') + '</p><a target="_blank" rel="noopener noreferrer" href="' + escapeHtml(proposal.draft?.imageSource || '') + '">Photo source</a><button type="button" class="btn btn-secondary" data-cover-remove="' + id + '">Remove cover</button></div>';
   }
-  html += '<p class="small-note">Gemini can suggest a starting search phrase, but you control the keywords. Edit them as much as you like to find better real photos. Your article title will not change.</p>';
-  html += '<form id="photo-search-form" class="photo-search" data-proposal-id="' + id + '"><label for="photo-search-query">Photo search keywords (editable)</label><input id="photo-search-query" name="query" type="search" autocomplete="off" required minlength="3" maxlength="100" placeholder="e.g. responsive web design on a smartphone" value="' + escapeHtml(editablePhotoQuery(proposal)) + '"><button class="btn btn-secondary" type="submit" ' + (state.imageSearchBusy ? 'disabled' : '') + '>Search photos</button><button class="btn-link photo-reset-button" type="button" data-photo-reset="' + id + '">Use suggested keywords</button><small class="photo-search-hint">Try descriptive subjects, locations or objects instead of your article title.</small></form>';
+  html += '<p class="small-note">No API key needed: search Pexels or Pixabay on their websites, download the photograph, and attach it to this draft. The cover stays unpublished until you approve the article.</p>';
+  html += '<div class="manual-photo-links"><a class="btn btn-secondary" target="_blank" rel="noopener noreferrer" href="https://www.pexels.com/search/' + encodeURIComponent(editablePhotoQuery(proposal).trim() || 'business technology') + '/">Browse Pexels</a><a class="btn btn-secondary" target="_blank" rel="noopener noreferrer" href="https://pixabay.com/images/search/' + encodeURIComponent(editablePhotoQuery(proposal).trim() || 'business technology') + '/">Browse Pixabay</a></div>';
+  html += '<form id="manual-photo-form" class="manual-photo-form" data-proposal-id="' + id + '"><label for="manual-photo-file">Upload your downloaded photo</label><input id="manual-photo-file" name="photo" type="file" accept="image/jpeg,image/png,image/webp" required><small>JPEG, PNG or WebP, up to 8 MB. Choose an image that the provider permits you to reuse.</small><label for="manual-photo-provider">Source website</label><select id="manual-photo-provider" name="provider" required><option value="pexels">Pexels</option><option value="pixabay">Pixabay</option></select><label for="manual-photo-source">Original photo page link (optional)</label><input id="manual-photo-source" name="source" type="url" inputmode="url" placeholder="https://www.pexels.com/photo/..."><label for="manual-photo-creator">Photographer (optional)</label><input id="manual-photo-creator" name="creator" type="text" maxlength="120" placeholder="Name from the photo page"><label for="manual-photo-alt">Image description (optional)</label><input id="manual-photo-alt" name="alt" type="text" maxlength="160" placeholder="Describe the photograph for readers"><button class="btn btn-primary" type="submit" ' + (state.busy ? 'disabled' : '') + '>Attach photo to draft</button></form>';
+  html += '<div class="photo-search manual-query"><label for="photo-search-query">Editable search keywords</label><input id="photo-search-query" name="query" type="search" autocomplete="off" minlength="3" maxlength="100" value="' + escapeHtml(editablePhotoQuery(proposal)) + '" placeholder="e.g. buttons on modern website"><button class="btn-link photo-reset-button" type="button" data-photo-reset="' + id + '">Use suggested keywords</button><small class="photo-search-hint">Changes update the two website search links above. No API credentials needed.</small></div>';
   if (state.imageSearchProposalId === proposal.id && state.imageSearchError) html += '<p class="notice error">' + escapeHtml(state.imageSearchError) + '</p>';
   if (state.imageSearchProposalId === proposal.id && state.imageSearchResults.length) {
     html += '<div class="photo-results">' + state.imageSearchResults.map(photo => '<article class="photo-option"><span class="photo-provider">' + escapeHtml(photo.provider) + '</span><img loading="lazy" src="' + escapeHtml(photo.thumbnail) + '" alt="' + escapeHtml(photo.alt) + '"><p>' + escapeHtml(photo.title) + '</p><small>' + escapeHtml(photo.creator) + ' · ' + escapeHtml(photo.license) + '</small><a target="_blank" rel="noopener noreferrer" href="' + escapeHtml(photo.sourceUrl) + '">Source and licence</a><button class="btn btn-primary" type="button" data-cover-id="' + id + '" data-cover-file="' + escapeHtml(photo.fileTitle) + '">Select photo</button></article>').join('') + '</div>';
@@ -499,6 +501,55 @@ async function copyDraft(id) {
   render();
 }
 
+async function uploadManualPhoto(form) {
+  if (state.busy) return;
+  const file = form.elements.photo.files?.[0];
+  if (!file) return;
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || !file.size || file.size > 8 * 1024 * 1024) {
+    state.notice = { type: 'error', text: 'Choose a JPEG, PNG or WebP image under 8 MB.' };
+    render();
+    return;
+  }
+  const id = form.dataset.proposalId;
+  const provider = form.elements.provider.value;
+  const url = form.elements.source.value.trim();
+  if (url) {
+    let parsed;
+    try { parsed = new URL(url); } catch { parsed = null; }
+    const allowed = parsed?.protocol === 'https:' &&
+      (provider === 'pexels' ? parsed.hostname === 'www.pexels.com' && parsed.pathname.startsWith('/photo/')
+        : parsed.hostname === 'pixabay.com' && parsed.pathname.startsWith('/photos/'));
+    if (!allowed) {
+      state.notice = { type: 'error', text: 'Enter the original photo page URL from the selected website.' };
+      render();
+      return;
+    }
+  }
+  state.busy = true;
+  state.notice = { type: 'success', text: 'Uploading your cover photo…' };
+  render();
+  try {
+    const result = await request('/api/proposals/' + encodeURIComponent(id) + '/manual-image', {
+      method: 'POST',
+      headers: {
+        'Content-Type': file.type,
+        'X-Photo-Provider': encodeURIComponent(provider),
+        'X-Photo-Source': encodeURIComponent(url),
+        'X-Photo-Creator': encodeURIComponent(form.elements.creator.value.trim()),
+        'X-Photo-Alt': encodeURIComponent(form.elements.alt.value.trim())
+      },
+      body: file
+    });
+    state.proposals = state.proposals.map(item => item.id === id ? result : item);
+    state.notice = { type: 'success', text: 'Photo attached to the draft. It will appear on the blog only after approval.' };
+  } catch (error) {
+    state.notice = { type: 'error', text: error.message };
+  } finally {
+    state.busy = false;
+    render();
+  }
+}
+
 async function searchPhotos(query, proposalId) {
   if (state.imageSearchBusy) return;
   const editedQuery = String(query || '').trim();
@@ -697,9 +748,9 @@ app.addEventListener('submit', event => {
     event.preventDefault();
     saveArticleDraft(event.target);
   }
-  if (event.target.id === 'photo-search-form') {
+  if (event.target.id === 'manual-photo-form') {
     event.preventDefault();
-    searchPhotos(event.target.elements.query.value, event.target.dataset.proposalId);
+    uploadManualPhoto(event.target);
   }
 });
 
@@ -707,7 +758,16 @@ app.addEventListener('submit', event => {
 app.addEventListener('input', event => {
   if (event.target.id === 'photo-search-query') {
     const proposalId = event.target.closest('#photo-search-form')?.dataset.proposalId;
-    if (proposalId) state.photoQueries[proposalId] = event.target.value;
+    if (proposalId) {
+      state.photoQueries[proposalId] = event.target.value;
+      const query = event.target.value.trim() || 'business technology';
+      for (const link of app.querySelectorAll('.manual-photo-links a')) {
+        const isPexels = link.href.includes('pexels.com');
+        link.href = isPexels
+          ? 'https://www.pexels.com/search/' + encodeURIComponent(query) + '/'
+          : 'https://pixabay.com/images/search/' + encodeURIComponent(query) + '/';
+      }
+    }
   }
 });
 
