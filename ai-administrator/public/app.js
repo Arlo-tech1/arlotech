@@ -262,7 +262,7 @@ function draftCoverMarkup(proposal) {
   }
   html += '<p class="small-note">No API key needed: search Pexels or Pixabay on their websites, download the photograph, and attach it to this draft. The cover stays unpublished until you approve the article.</p>';
   html += '<div class="manual-photo-links"><a class="btn btn-secondary" target="_blank" rel="noopener noreferrer" href="https://www.pexels.com/search/' + encodeURIComponent(editablePhotoQuery(proposal).trim() || 'business technology') + '/">Browse Pexels</a><a class="btn btn-secondary" target="_blank" rel="noopener noreferrer" href="https://pixabay.com/images/search/' + encodeURIComponent(editablePhotoQuery(proposal).trim() || 'business technology') + '/">Browse Pixabay</a></div>';
-  html += '<form id="manual-photo-form" class="manual-photo-form" data-proposal-id="' + id + '"><label for="manual-photo-file">Upload your downloaded photo</label><input id="manual-photo-file" name="photo" type="file" accept="image/jpeg,image/png,image/webp" required><small>JPEG, PNG or WebP, up to 8 MB. Choose an image that the provider permits you to reuse.</small><label for="manual-photo-provider">Source website</label><select id="manual-photo-provider" name="provider" required><option value="pexels">Pexels</option><option value="pixabay">Pixabay</option></select><label for="manual-photo-source">Original photo page link (optional)</label><input id="manual-photo-source" name="source" type="url" inputmode="url" placeholder="https://www.pexels.com/photo/..."><label for="manual-photo-creator">Photographer (optional)</label><input id="manual-photo-creator" name="creator" type="text" maxlength="120" placeholder="Name from the photo page"><label for="manual-photo-alt">Image description (optional)</label><input id="manual-photo-alt" name="alt" type="text" maxlength="160" placeholder="Describe the photograph for readers"><button class="btn btn-primary" type="submit" ' + (state.busy ? 'disabled' : '') + '>Attach photo to draft</button></form>';
+  html += '<form id="manual-photo-form" class="manual-photo-form" data-proposal-id="' + id + '"><label for="manual-photo-file">Upload your downloaded photo</label><input id="manual-photo-file" name="photo" type="file" accept="image/jpeg,image/png,image/webp" required><small>JPEG, PNG or WebP, up to 8 MB. Choose an image that the provider permits you to reuse.</small><label for="manual-photo-provider">Source website</label><select id="manual-photo-provider" name="provider" required><option value="pexels">Pexels</option><option value="pixabay">Pixabay</option></select><label for="manual-photo-source">Original photo page link (optional)</label><input id="manual-photo-source" name="source" type="url" inputmode="url" placeholder="https://www.pexels.com/photo/..."><label for="manual-photo-creator">Photographer (optional)</label><input id="manual-photo-creator" name="creator" type="text" maxlength="120" placeholder="Name from the photo page"><label for="manual-photo-alt">Image description (optional)</label><input id="manual-photo-alt" name="alt" type="text" maxlength="160" placeholder="Describe the photograph for readers"><div class="manual-photo-preview" id="manual-photo-preview" hidden><img alt="Selected photo preview"><small>Preview before attaching to this draft</small></div><button class="btn btn-primary" type="submit" ' + (state.busy ? 'disabled' : '') + '>Attach photo to draft</button></form>';
   html += '<div class="photo-search manual-query"><label for="photo-search-query">Editable search keywords</label><input id="photo-search-query" name="query" type="search" autocomplete="off" minlength="3" maxlength="100" value="' + escapeHtml(editablePhotoQuery(proposal)) + '" placeholder="e.g. buttons on modern website"><button class="btn-link photo-reset-button" type="button" data-photo-reset="' + id + '">Use suggested keywords</button><small class="photo-search-hint">Changes update the two website search links above. No API credentials needed.</small></div>';
   if (state.imageSearchProposalId === proposal.id && state.imageSearchError) html += '<p class="notice error">' + escapeHtml(state.imageSearchError) + '</p>';
   if (state.imageSearchProposalId === proposal.id && state.imageSearchResults.length) {
@@ -550,6 +550,8 @@ async function uploadManualPhoto(form) {
   } catch (error) {
     state.notice = { type: 'error', text: error.message };
   } finally {
+    if (manualPhotoPreviewUrl) URL.revokeObjectURL(manualPhotoPreviewUrl);
+    manualPhotoPreviewUrl = null;
     state.busy = false;
     render();
   }
@@ -774,6 +776,22 @@ app.addEventListener('input', event => {
       }
     }
   }
+});
+
+let manualPhotoPreviewUrl = null;
+app.addEventListener('change', event => {
+  if (event.target.id !== 'manual-photo-file') return;
+  if (manualPhotoPreviewUrl) URL.revokeObjectURL(manualPhotoPreviewUrl);
+  manualPhotoPreviewUrl = null;
+  const preview = app.querySelector('#manual-photo-preview');
+  const file = event.target.files?.[0];
+  if (!preview) return;
+  preview.hidden = true;
+  if (!file || !['image/png','image/jpeg','image/webp'].includes(file.type)) return;
+  manualPhotoPreviewUrl = URL.createObjectURL(file);
+  const image = preview.querySelector('img');
+  image.src = manualPhotoPreviewUrl;
+  preview.hidden = false;
 });
 
 app.addEventListener('click', async event => {
