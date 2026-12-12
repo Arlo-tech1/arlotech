@@ -232,7 +232,7 @@ export const posts = [
       'If you know your budget range or preferred launch date, include it. Both are optional, and neither needs to be exact. They help shape a realistic scope and timeline.',
       'A useful first brief can fit on one page: who the site is for, what it should help them do, what content you have, and what questions you want to resolve together.'
     ],
-  },,
+  },
   {
     slug: 'mistakes-to-avoid-launching-online-store',
     title: 'Common Mistakes to Avoid When Launching an Online Store',
