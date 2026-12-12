@@ -63,6 +63,9 @@ function validateDraft(draft) {
     result[field] = draft[field].trim();
   }
   if (!slugPattern.test(result.slug)) throw fail(400, 'Invalid slug.');
+  if (typeof draft.photoSearchQuery === 'string' && draft.photoSearchQuery.trim().length >= 3 && draft.photoSearchQuery.length <= 100) {
+    result.photoSearchQuery = draft.photoSearchQuery.trim();
+  }
   if (typeof draft.content === 'string') {
     const htmlOrText = draft.content.trim();
     if (!htmlOrText || htmlOrText.length > 16_000) throw fail(400, 'Article body must contain 1 to 16,000 characters.');
