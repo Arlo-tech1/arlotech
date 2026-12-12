@@ -186,7 +186,7 @@ jobs:
               fi
             ' sh {} "$repo_dir" "$site_root" "$backup_list" \;
             if [ -s "$backup_list" ]; then
-              tar --null -T "$backup_list" -cf "$pending" -C "$site_root"
+              tar -cf "$pending" -C "$site_root" --null -T "$backup_list"
             else
               tar -cf "$pending" --files-from /dev/null
             fi
