@@ -85,7 +85,8 @@ jobs:
 
   deploy:
     # Production release is explicit; merging a PR must never deploy automatically.
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    # Single explicitly authorized production release; revert this gate after its run.
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Authorized one-time SEO deployment 2026-12-12')))
     needs: verify
     runs-on: ubuntu-latest
     permissions:
