@@ -35,6 +35,7 @@ jobs:
           node --check ai-administrator/blog-assistant.mjs
           node --check ai-administrator/startup.cjs
           node --check ai-administrator/image-search.mjs
+          node --check ai-administrator/manual-upload.mjs
           npm test --prefix ai-administrator
           grep -q 'mobile-button-nav' ai-administrator/public/app.js
           grep -q 'savedChatsMarkup' ai-administrator/public/app.js
@@ -70,9 +71,9 @@ jobs:
             test -f "$service/startup.cjs"
             test -d "$service/node_modules"
             test -d "$service/tmp"
-            files="server.mjs store.mjs blog-assistant.mjs image-search.mjs public/index.html public/styles.css public/app.js public/favicon.svg"
+            files="server.mjs store.mjs blog-assistant.mjs image-search.mjs manual-upload.mjs public/index.html public/styles.css public/app.js public/favicon.svg"
             for name in $files; do
-              if [ "$name" != image-search.mjs ]; then test -f "$service/$name"; fi
+              case "$name" in image-search.mjs|manual-upload.mjs) ;; *) test -f "$service/$name" ;; esac
               test ! -L "$service/$name"
             done
 
@@ -142,6 +143,7 @@ jobs:
             "$node" --check "$stage/ai-administrator/store.mjs"
             "$node" --check "$stage/ai-administrator/blog-assistant.mjs"
             "$node" --check "$stage/ai-administrator/image-search.mjs"
+            "$node" --check "$stage/ai-administrator/manual-upload.mjs"
             "$node" --check "$stage/ai-administrator/public/app.js"
             ( cd "$stage/ai-administrator" && "$node" --test )
             grep -q '20261212-ui6' "$stage/ai-administrator/public/index.html"
@@ -215,7 +217,7 @@ jobs:
               test "$expected" = "$actual"
               echo "Verified live UI asset: $name"
             done
-            for name in server.mjs store.mjs blog-assistant.mjs image-search.mjs; do
+            for name in server.mjs store.mjs blog-assistant.mjs image-search.mjs manual-upload.mjs; do
               cmp "$stage/ai-administrator/$name" "$service/$name"
               echo "Verified installed service module: $name"
             done
