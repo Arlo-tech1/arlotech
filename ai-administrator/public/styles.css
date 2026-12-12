@@ -453,3 +453,18 @@ h1,h2,h3,.brand { font-weight: 500; }
 .selected-photo{max-width:450px;display:grid;gap:9px;padding:12px;border:1px solid var(--line);border-radius:14px;margin-bottom:14px}
 .selected-photo p{font-size:.8rem;color:var(--muted);margin:0}
 @media(max-width:600px){.photo-results{grid-template-columns:1fr}.photo-search{grid-template-columns:1fr}.photo-search .btn{width:100%}.photo-option img{height:190px}.draft-tools .btn{flex:1}}
+
+/* Manual cover selection - no image search API credentials required */
+.manual-photo-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0 20px}
+.manual-photo-links a{display:flex;align-items:center;justify-content:center;text-align:center;min-height:47px;text-decoration:none}
+.manual-photo-form{display:grid;gap:10px;border:1px solid var(--line);border-radius:15px;padding:17px;margin:16px 0 22px}
+.manual-photo-form label{font-size:.89rem;font-weight:650;margin-top:6px}
+.manual-photo-form input,.manual-photo-form select{box-sizing:border-box;width:100%;min-width:0;background:var(--surface);border:1px solid #b8cdd4;border-radius:10px;padding:12px 13px;color:var(--ink);font:inherit;font-size:16px}
+.manual-photo-form input[type=file]{padding:10px;cursor:pointer}
+.manual-photo-form input:focus-visible,.manual-photo-form select:focus-visible{outline:2px solid var(--ocean);outline-offset:2px}
+.manual-photo-form small,.photo-search-hint{font-size:.79rem;line-height:1.5;color:var(--muted)}
+.manual-photo-form .btn{width:100%;margin-top:9px}
+.manual-query{margin-top:14px}
+.manual-query .photo-reset-button{justify-self:start;padding:4px 0}
+.manual-query .photo-search-hint{grid-column:1/-1}
+@media(max-width:600px){.manual-photo-links{grid-template-columns:1fr}.manual-query{grid-template-columns:1fr}}
