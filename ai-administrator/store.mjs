@@ -98,7 +98,7 @@ function addActivity(state, type, details = {}) {
 }
 
 function stateTemplate() {
-  return { version: 1, proposals: [], conversations: {}, activity: [], sessions: {} };
+  return { version: 1, proposals: [], conversations: {}, activity: [], sessions: {}, memoryNotes: '' };
 }
 
 async function readState(file) {
@@ -109,6 +109,7 @@ async function readState(file) {
       throw new Error('The administrator state file is invalid.');
     }
     if (!state.sessions || typeof state.sessions !== 'object' || Array.isArray(state.sessions)) state.sessions = {};
+    if (typeof state.memoryNotes !== 'string') state.memoryNotes = '';
     return state;
   } catch (error) {
     if (error.code === 'ENOENT') return stateTemplate();
@@ -269,6 +270,19 @@ export function createStore({
         const state = await load();
         delete state.sessions[fingerprint(token)];
         await save(state);
+      });
+    },
+    async getMemoryNotes() {
+      return withLock(async () => String((await load()).memoryNotes || ''));
+    },
+    async saveMemoryNotes(notes) {
+      if (typeof notes !== 'string' || notes.length > 4000) throw fail(400, 'Memory notes must contain fewer than 4,000 characters.');
+      return withLock(async () => {
+        const state = await load();
+        state.memoryNotes = notes.trim();
+        addActivity(state, 'memory_updated', { length: state.memoryNotes.length });
+        await save(state);
+        return state.memoryNotes;
       });
     },
     async listConversations() {
