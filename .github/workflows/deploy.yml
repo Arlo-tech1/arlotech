@@ -43,7 +43,9 @@ jobs:
         run: npm test
 
       - name: Check PHP syntax
-        run: php -l api/posts.php
+        run: |
+          php -l api/posts.php
+          php -l seo-router.php
 
       - name: Validate remote deployment shell syntax
         shell: bash
