@@ -250,8 +250,9 @@ function seoArticleBody($content): string {
 function seoRootContent(string $html, string $body): string {
     $html = preg_replace_callback('~<div id="root"></div>~',
         static fn() => '<div id="root">' . $body . '</div>', $html, 1) ?? $html;
-    $html = preg_replace_callback('~<noscript>.*?</noscript>~s',
-        static fn() => '<noscript>' . $body . '</noscript>', $html, 1) ?? $html;
+    // The server-rendered root is already readable with JavaScript disabled;
+    // do not duplicate the full article a second time inside noscript.
+    $html = preg_replace('~<noscript>.*?</noscript>~s', '', $html, 1) ?? $html;
     return $html;
 }
 
