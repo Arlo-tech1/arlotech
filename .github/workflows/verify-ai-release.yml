@@ -1,0 +1,77 @@
+name: Verify Arlotech AI workspace release on hosting
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/verify-ai-release.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-ai-workspace:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out current website
+        uses: actions/checkout@v6
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: ai-administrator/package-lock.json
+      - name: Install AI workspace dependencies
+        run: npm ci --prefix ai-administrator
+      - name: Check UI code and HTML
+        run: |
+          node --check ai-administrator/public/app.js
+          node --check ai-administrator/server.mjs
+          node --check ai-administrator/startup.cjs
+          grep -q 'AI Workspace' ai-administrator/public/index.html
+          grep -q 'toolkitMarkup' ai-administrator/public/app.js
+      - name: Exercise AI administrator tests
+        run: npm test --prefix ai-administrator
+
+  inspect-installed-server:
+    needs: verify-ai-workspace
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Stage source and test using the hosting Node.js runtime (no deploy)
+        uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2
+        with:
+          host: ${{ secrets.CPANEL_SSH_HOST }}
+          username: ${{ secrets.CPANEL_SSH_USERNAME }}
+          key: ${{ secrets.CPANEL_SSH_KEY }}
+          passphrase: ${{ secrets.CPANEL_SSH_PASSPHRASE }}
+          port: 1023
+          fingerprint: SHA256:ojV26tOiaJnDnKAc2aPRN9hkIG6UzeGvcs3vzBgUzrc
+          command_timeout: 8m
+          script: |
+            set -eu
+            project="$HOME/ai-source"
+            service="$project/ai-administrator"
+            node="$HOME/nodevenv/ai-source/ai-administrator/22/bin/node"
+            test -d "$project/.git"
+            test -x "$node"
+            test -d "$service/node_modules"
+            test -f "$service/startup.cjs"
+            test -f "$service/server.mjs"
+            # Fetch only; never reset or clean the live working tree.
+            git -C "$project" fetch --no-tags origin "${{ github.sha }}"
+            verified=$(git -C "$project" rev-parse FETCH_HEAD)
+            test "$verified" = "${{ github.sha }}"
+            umask 077
+            stage=$(mktemp -d "$HOME/ai-verify-XXXXXXXX")
+            echo "Created private, non-web-accessible verification directory."
+            git -C "$project" archive "$verified" ai-administrator index.html seo-pages | tar -x -C "$stage"
+            ln -s "$service/node_modules" "$stage/ai-administrator/node_modules"
+            "$node" --check "$stage/ai-administrator/public/app.js"
+            "$node" --check "$stage/ai-administrator/server.mjs"
+            "$node" --check "$stage/ai-administrator/startup.cjs"
+            (cd "$stage/ai-administrator" && "$node" --test)
+            echo "Staged package tests passed."
+            echo "Server-specific local tracked changes:"
+            git -C "$project" diff --name-only -- ai-administrator
+            echo "No service code, content or credentials modified."
