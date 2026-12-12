@@ -8,7 +8,7 @@ import { createGeminiProvider } from './gemini.mjs';
 import { runBlogAssistant } from './blog-assistant.mjs';
 import { createStore } from './store.mjs';
 import { createSiteInspector } from './site-inspector.mjs';
-import { searchWebImages, verifyWebImage } from './image-search.mjs';
+import { searchWebImages, verifyWebImage, persistPixabayImage } from './image-search.mjs';
 import { defaultSiteRoot } from './site-paths.mjs';
 
 const root = dirname(fileURLToPath(import.meta.url));
@@ -157,7 +157,7 @@ export function createServer({
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'no-referrer');
     res.setHeader('X-Frame-Options', 'DENY');
-    res.setHeader('Content-Security-Policy', "default-src 'self'; img-src 'self' data: https://upload.wikimedia.org; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+    res.setHeader('Content-Security-Policy', "default-src 'self'; img-src 'self' data: https://images.pexels.com https://cdn.pixabay.com https://pixabay.com; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
     try {
       const origin = publicOrigin(req, publicBaseUrl);
       const url = new URL(req.url ?? '/', origin);
@@ -245,7 +245,9 @@ export function createServer({
         if (imageMatch && method === 'POST') {
           if (typeof store.setProposalImage !== 'function') throw httpError(501, 'Cover selection is not available.');
           const { fileTitle } = await readJson(req);
-          const selection = fileTitle === null ? null : await imageVerify(fileTitle);
+          const verified = fileTitle === null ? null : await imageVerify(fileTitle);
+          const selection = verified?.provider === 'Pixabay'
+            ? await persistPixabayImage(verified, { siteRoot }) : verified;
           sendJson(res, 200, await store.setProposalImage(imageMatch[1], selection));
           return;
         }
@@ -305,14 +307,13 @@ export function createServer({
               tokens: result.tokens,
               conversationId
             });
-            // Gemini chooses the subject; Wikimedia Commons supplies genuine
-            // photographs. Search is non-blocking and never auto-publishes or
-            // selects a photo on the user's behalf.
+            // Gemini suggests a subject. Pexels/Pixabay supply real photos.
+            // Results are suggestions only and never auto-publish.
             const photoQuery = result.proposal.photoSearchQuery ||
               [result.proposal.title, result.proposal.category].filter(Boolean).join(' ').slice(0, 100);
             if (photoQuery.length >= 3) {
               try {
-                suggestedImages = await imageSearch(photoQuery);
+                suggestedImages = await imageSearch(photoQuery, { fast: true });
               } catch {
                 // Photo search outages must not lose an otherwise valid draft.
               }
