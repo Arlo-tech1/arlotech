@@ -18,7 +18,7 @@ test('administrator excludes both its UI and API errors from indexing', async t 
 
 const password = 'local-test-password-123';
 
-async function testServer(t, { provider, diagnose } = {}) {
+async function testServer(t, { provider, diagnose, imageSearch } = {}) {
   const publicDir = await mkdtemp(join(tmpdir(), 'arlotech-server-'));
   await writeFile(join(publicDir, 'index.html'), '<main>Admin</main>');
   const posts = [{ slug: 'existing-post', title: 'Existing', content: ['Original'] }];
@@ -65,7 +65,7 @@ async function testServer(t, { provider, diagnose } = {}) {
       return record;
     }
   };
-  const server = createServer({ store, provider, diagnose, adminPassword: password, publicDir });
+  const server = createServer({ store, provider, diagnose, imageSearch, adminPassword: password, publicDir });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   t.after(() => new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve())));
@@ -231,4 +231,56 @@ test('saved chat list, memory notes, and manual blog drafts require signed-in ac
   const created = await app.post('/api/manual-proposals', draft, { headers });
   assert.equal(created.status, 201);
   assert.equal((await created.json()).status, 'pending');
+});
+
+test('Gemini-suggested query automatically searches real photographs but does not choose a cover', async t => {
+  const queries = [];
+  const provider = { async generate() {
+    return {
+      parts: [{ functionCall: { name: 'propose_post', args: {
+        operation: 'create', slug: 'mobile-first-photos',
+        title: 'Mobile-first web development',
+        category: 'Web Design', excerpt: 'A practical guide',
+        content: '<h2>Navigation</h2><p>Keep it simple.</p>',
+        photoSearchQuery: 'responsive website displayed on smartphone'
+      } } }],
+      tokens: 10
+    };
+  } };
+  const realPhotos = [{ fileTitle: 'File:Responsive.jpg', sourceUrl: 'https://commons.wikimedia.org/wiki/File:Responsive.jpg', license: 'CC BY 4.0' }];
+  const app = await testServer(t, { provider, imageSearch: async query => { queries.push(query); return realPhotos; } });
+  const login = await app.post('/api/login', { password });
+  const cookie = login.headers.get('set-cookie').split(';')[0];
+  const { csrfToken } = await login.json();
+  const response = await app.post('/api/chat', { message: 'Draft an article about mobile-first design' }, {
+    headers: { Cookie: cookie, 'X-CSRF-Token': csrfToken }
+  });
+  assert.equal(response.status, 200);
+  const result = await response.json();
+  assert.deepEqual(queries, ['responsive website displayed on smartphone']);
+  assert.equal(result.suggestedImages[0].fileTitle, 'File:Responsive.jpg');
+  assert.equal(result.proposal.status, 'pending');
+  assert.equal(result.proposal.draft.image, undefined);
+  assert.equal(result.proposal.draft.photoSearchQuery, 'responsive website displayed on smartphone');
+});
+
+test('an unavailable photo source does not discard Gemini article drafts', async t => {
+  const provider = { async generate() {
+    return { parts: [{ functionCall: { name: 'propose_post', args: {
+      operation: 'create', slug: 'safe-blog-draft', title: 'Safe blog draft',
+      excerpt: 'An article', category: 'Web Design', content: '<h2>Details</h2><p>Original copy.</p>',
+      photoSearchQuery: 'smartphone website'
+    } } }] };
+  } };
+  const app = await testServer(t, { provider, imageSearch: async () => { throw new Error('External image service offline'); } });
+  const login = await app.post('/api/login', { password });
+  const cookie = login.headers.get('set-cookie').split(';')[0];
+  const { csrfToken } = await login.json();
+  const response = await app.post('/api/chat', { message: 'Draft something' }, {
+    headers: { Cookie: cookie, 'X-CSRF-Token': csrfToken }
+  });
+  assert.equal(response.status, 200);
+  const result = await response.json();
+  assert.equal(result.proposal.status, 'pending');
+  assert.deepEqual(result.suggestedImages, []);
 });
