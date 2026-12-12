@@ -172,7 +172,8 @@ export function createServer({
         loginAttempts.delete(ip);
         const token = randomBytes(32).toString('base64url');
         const session = { csrfToken: randomBytes(32).toString('base64url'), expiresAt: Date.now() + sessionLifetimeMs };
-        sessions.set(token, session);
+        if (typeof store.saveSession === 'function') await store.saveSession(token, session);
+        else sessions.set(token, session);
         sendJson(res, 200, {
           authenticated: true,
           csrfToken: session.csrfToken,
@@ -184,7 +185,9 @@ export function createServer({
       }
 
       const token = readCookies(req.headers.cookie).get(cookieName);
-      const session = sessions.get(token);
+      const session = typeof store.getSession === 'function'
+        ? await store.getSession(token)
+        : sessions.get(token);
       if (session && session.expiresAt <= Date.now()) sessions.delete(token);
       const authenticated = Boolean(session && session.expiresAt > Date.now());
       if (pathname === '/api/session' && method === 'GET') {
@@ -199,10 +202,32 @@ export function createServer({
           throw httpError(403, 'Session verification failed.');
         }
         if (pathname === '/api/logout' && method === 'POST') {
-          sessions.delete(token);
+          if (typeof store.revokeSession === 'function') await store.revokeSession(token);
+          else sessions.delete(token);
           sendJson(res, 200, { authenticated: false }, {
             'Set-Cookie': `${cookieName}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0${secure ? '; Secure' : ''}`
           });
+          return;
+        }
+        if (pathname === '/api/conversations' && method === 'GET') {
+          sendJson(res, 200, typeof store.listConversations === 'function' ? await store.listConversations() : []);
+          return;
+        }
+        if (pathname === '/api/memory' && method === 'GET') {
+          sendJson(res, 200, { notes: typeof store.getMemoryNotes === 'function' ? await store.getMemoryNotes() : '' });
+          return;
+        }
+        if (pathname === '/api/memory' && method === 'POST') {
+          if (typeof store.saveMemoryNotes !== 'function') throw httpError(501, 'Memory notes are not available.');
+          const { notes } = await readJson(req);
+          const saved = await store.saveMemoryNotes(notes);
+          sendJson(res, 200, { notes: saved });
+          return;
+        }
+        if (pathname === '/api/manual-proposals' && method === 'POST') {
+          if (typeof store.createManualProposal !== 'function') throw httpError(501, 'Article editor is not available.');
+          const submitted = await readJson(req);
+          sendJson(res, 201, await store.createManualProposal(submitted));
           return;
         }
         if (pathname === '/api/articles' && method === 'GET') {
@@ -248,7 +273,8 @@ export function createServer({
             listPosts: () => store.getArticles(),
             prompt: message,
             history,
-            inspectSite
+            inspectSite,
+            memoryNotes: typeof store.getMemoryNotes === 'function' ? await store.getMemoryNotes() : ''
           });
           let proposal = null;
           if (result.proposal) {
