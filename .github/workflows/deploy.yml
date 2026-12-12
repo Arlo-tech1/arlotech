@@ -154,33 +154,52 @@ jobs:
               echo "Deployment archive contains an unsafe path."
               exit 1
             fi
-            # Preserve the live site, including server-owned posts/uploads, before replacement.
+            # Back up only existing files this release will actually overwrite.
+            # New files do not need rollback copies; existing site files and data remain untouched.
             backup_dir="$HOME/arlotech-private-backups"
             umask 077
             mkdir -p "$backup_dir"
             chmod 700 "$backup_dir"
             test -s "$site_root/index.html"
-            site_kb=$(du -sk "$site_root" | awk '{print $1}')
             available_kb=$(df -Pk "$backup_dir" | awk 'NR==2 {print $4}')
-            test -n "$site_kb"
             test -n "$available_kb"
-            required_kb=$((site_kb + 262144))
-            if [ "$available_kb" -le "$required_kb" ]; then
-              echo "Deployment blocked: insufficient disk space for predeploy backup."
+            if [ "$available_kb" -le 16384 ]; then
+              echo "Deployment blocked: insufficient disk space for a safe predeploy snapshot."
               exit 1
             fi
-            backup="$backup_dir/site-before-deploy-$(date -u +%Y%m%dT%H%M%SZ)-$$.tar"
+            backup="$backup_dir/site-overwritten-files-$(date -u +%Y%m%dT%H%M%SZ)-$$.tar"
             pending="$backup.partial"
-            trap 'rm -f "$pending"' EXIT
-            tar -cf "$pending" -C "$site_root" .
+            backup_list="$backup_dir/.backup-files-$$.nul"
+            trap 'rm -f "$pending" "$backup_list"' EXIT
+            : > "$backup_list"
+            find "$repo_dir" -path "$repo_dir/.git" -prune -o \( -type f -o -type l \) -exec sh -c '
+              source_file=$1
+              repo_dir=$2
+              site_root=$3
+              backup_list=$4
+              relative_path=\${source_file#"$repo_dir"/}
+              destination_file="$site_root/$relative_path"
+              if [ -f "$destination_file" ] || [ -L "$destination_file" ]; then
+                if [ -L "$source_file" ] || [ -L "$destination_file" ] || ! cmp -s "$source_file" "$destination_file"; then
+                  printf "%s\0" "$relative_path" >> "$backup_list"
+                fi
+              fi
+            ' sh {} "$repo_dir" "$site_root" "$backup_list" \;
+            if [ -s "$backup_list" ]; then
+              tar -cf "$pending" -C "$site_root" --null -T "$backup_list"
+            else
+              tar -cf "$pending" --files-from /dev/null
+            fi
             test -s "$pending"
             tar -tf "$pending" > /dev/null
-            tar -tf "$pending" | grep -Eq '^\./index[.]html$'
-            tar -xOf "$pending" ./index.html > /dev/null
+            first_entry=$(tar -tf "$pending" | sed -n '1p')
+            if [ -n "$first_entry" ]; then
+              tar -xOf "$pending" "$first_entry" > /dev/null
+            fi
             mv "$pending" "$backup"
             chmod 600 "$backup"
             test -s "$backup"
-            echo "Private predeployment site backup verified; no existing backups deleted."
+            echo "Verified private snapshot of overwritten files; previous full backups retained."
             # Keep existing public_html permissions while unpacking a site update.
             # In particular, the archived ./ directory must never change the web root to 0700.
             # Backups stay private (0700/0600); only public release extraction uses 022.
