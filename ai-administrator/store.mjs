@@ -63,19 +63,26 @@ function validateDraft(draft) {
     result[field] = draft[field].trim();
   }
   if (!slugPattern.test(result.slug)) throw fail(400, 'Invalid slug.');
-  if (!Array.isArray(draft.content) || draft.content.length < 1 || draft.content.length > 40 ||
-      draft.content.some(paragraph => typeof paragraph !== 'string' || !paragraph.trim() || paragraph.length > 2000) ||
-      draft.content.reduce((length, paragraph) => length + paragraph.length, 0) > 16_000) {
-    throw fail(400, 'Invalid article paragraphs.');
+  if (typeof draft.content === 'string') {
+    const htmlOrText = draft.content.trim();
+    if (!htmlOrText || htmlOrText.length > 16_000) throw fail(400, 'Article body must contain 1 to 16,000 characters.');
+    result.content = htmlOrText;
+  } else {
+    if (!Array.isArray(draft.content) || draft.content.length < 1 || draft.content.length > 40 ||
+        draft.content.some(paragraph => typeof paragraph !== 'string' || !paragraph.trim() || paragraph.length > 2000) ||
+        draft.content.reduce((length, paragraph) => length + paragraph.length, 0) > 16_000) {
+      throw fail(400, 'Invalid article paragraphs.');
+    }
+    result.content = draft.content.map(paragraph => paragraph.trim());
   }
-  result.content = draft.content.map(paragraph => paragraph.trim());
   return result;
 }
 
 function articleFromDraft(draft, original) {
   const { operation, ...content } = draft;
   if (operation === 'edit') return { ...original, ...content };
-  const words = content.content.join(' ').trim().split(/\s+/).length;
+  const sourceText = Array.isArray(content.content) ? content.content.join(' ') : content.content.replace(/<[^>]*>/g, ' ');
+  const words = sourceText.trim().split(/\s+/).filter(Boolean).length;
   return {
     ...content,
     date: new Intl.DateTimeFormat('en-US', { month: 'long', day: 'numeric', year: 'numeric' }).format(new Date()),
@@ -91,7 +98,7 @@ function addActivity(state, type, details = {}) {
 }
 
 function stateTemplate() {
-  return { version: 1, proposals: [], conversations: {}, activity: [] };
+  return { version: 1, proposals: [], conversations: {}, activity: [], sessions: {} };
 }
 
 async function readState(file) {
@@ -101,6 +108,7 @@ async function readState(file) {
         !Array.isArray(state.activity) || !state.conversations || typeof state.conversations !== 'object') {
       throw new Error('The administrator state file is invalid.');
     }
+    if (!state.sessions || typeof state.sessions !== 'object' || Array.isArray(state.sessions)) state.sessions = {};
     return state;
   } catch (error) {
     if (error.code === 'ENOENT') return stateTemplate();
@@ -229,6 +237,75 @@ export function createStore({
   }
 
   return {
+    // Sessions are stored with the same private lock as AI conversations.
+    // Store the SHA-256 of the bearer token, never the raw browser cookie.
+    async saveSession(token, session) {
+      if (typeof token !== 'string' || !/^[a-zA-Z0-9_-]{30,128}$/.test(token) ||
+          typeof session?.csrfToken !== 'string' || !Number.isFinite(session?.expiresAt)) {
+        throw fail(400, 'Invalid session.');
+      }
+      return withLock(async () => {
+        const state = await load();
+        const now = Date.now();
+        for (const [key, entry] of Object.entries(state.sessions)) {
+          if (!entry || entry.expiresAt <= now) delete state.sessions[key];
+        }
+        state.sessions[fingerprint(token)] = { csrfToken: session.csrfToken, expiresAt: session.expiresAt };
+        await save(state);
+      });
+    },
+    async getSession(token) {
+      if (typeof token !== 'string' || !/^[a-zA-Z0-9_-]{30,128}$/.test(token)) return null;
+      return withLock(async () => {
+        const state = await load();
+        const record = state.sessions[fingerprint(token)];
+        if (!record || !Number.isFinite(record.expiresAt) || record.expiresAt <= Date.now()) return null;
+        return { csrfToken: record.csrfToken, expiresAt: record.expiresAt };
+      });
+    },
+    async revokeSession(token) {
+      if (typeof token !== 'string') return;
+      return withLock(async () => {
+        const state = await load();
+        delete state.sessions[fingerprint(token)];
+        await save(state);
+      });
+    },
+    async listConversations() {
+      return withLock(async () => {
+        const state = await load();
+        return Object.entries(state.conversations).map(([id, messages]) => {
+          const first = messages.find(item => item.role === 'user');
+          const last = messages.at(-1);
+          return {
+            id,
+            title: String(first?.text || 'Conversation').replace(/\s+/g, ' ').slice(0, 90),
+            updatedAt: last?.at || null,
+            messageCount: messages.length
+          };
+        }).sort((a, b) => (Date.parse(b.updatedAt) || 0) - (Date.parse(a.updatedAt) || 0)).slice(0, 60);
+      });
+    },
+    async createManualProposal(input) {
+      const draft = validateDraft(input);
+      return withLock(async () => {
+        const posts = await readPosts(articlePath);
+        const original = posts.find(post => post.slug === draft.slug);
+        if (draft.operation === 'edit' && !original) throw fail(409, 'This article no longer exists.');
+        if (draft.operation === 'create' && original) throw fail(409, 'This article slug is already in use.');
+        const state = await load();
+        const record = {
+          id: randomUUID(), status: 'pending', operation: draft.operation, slug: draft.slug,
+          draft, originalHash: original ? fingerprint(original) : null,
+          conversationId: null, tokens: null,
+          createdAt: new Date().toISOString(), updatedAt: new Date().toISOString()
+        };
+        state.proposals.unshift(record);
+        addActivity(state, 'proposal_created', { proposalId: record.id, slug: draft.slug, operation: draft.operation, source: 'manual' });
+        await save(state);
+        return record;
+      });
+    },
     async getArticles() {
       return readPosts(articlePath);
     },
