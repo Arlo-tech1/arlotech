@@ -320,6 +320,39 @@ export function createStore({
         return record;
       });
     },
+    async setProposalImage(id, image) {
+      if (image !== null) {
+        if (!image || image.provider !== 'Wikimedia Commons' ||
+            typeof image.url !== 'string' || !/^https:\/\/upload\.wikimedia\.org\/[^?#]+(?:\?.*)?$/.test(image.url) ||
+            typeof image.sourceUrl !== 'string' || !/^https:\/\/commons\.wikimedia\.org\/wiki\/File:/i.test(image.sourceUrl) ||
+            typeof image.license !== 'string' || image.license.length > 50 ||
+            typeof image.creator !== 'string' || image.creator.length > 220) {
+          throw fail(400, 'Select a verified, properly credited photo.');
+        }
+      }
+      return withLock(async () => {
+        const state = await load();
+        const record = proposalById(state, id);
+        if (record.status !== 'pending') throw fail(409, 'Only pending article drafts can change their cover.');
+        if (image === null) {
+          delete record.draft.image;
+          delete record.draft.imageCredit;
+          delete record.draft.imageSource;
+          delete record.draft.imageLicense;
+          delete record.draft.imageAlt;
+        } else {
+          record.draft.image = image.url;
+          record.draft.imageCredit = image.creator;
+          record.draft.imageSource = image.sourceUrl;
+          record.draft.imageLicense = image.license;
+          record.draft.imageAlt = image.alt || image.title || 'Article photograph';
+        }
+        record.updatedAt = new Date().toISOString();
+        addActivity(state, 'proposal_cover_updated', { proposalId: id, slug: record.slug });
+        await save(state);
+        return record;
+      });
+    },
     async getArticles() {
       return readPosts(articlePath);
     },
