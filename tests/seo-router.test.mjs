@@ -59,6 +59,6 @@ test('SEO sitemap and initial article HTML reflect only published CMS posts', { 
   assert.match(draft, /Article not found/);
   assert.doesNotMatch(draft, /Private draft|Confidential/);
   const restored = render(root, 'article', '/blog/restored-public-article', 'restored-public-article');
-  assert.match(restored, /<title>Restored public article \\| Arlotech<\\/title>/);
+  assert.ok(restored.includes('<title>Restored public article | Arlotech</title>'));
   assert.match(restored, /Public static content/);
 });
