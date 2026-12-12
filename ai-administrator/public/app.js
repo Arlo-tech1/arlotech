@@ -462,6 +462,66 @@ async function saveMemory(form) {
   }
 }
 
+async function copyDraft(id) {
+  const proposal = state.proposals.find(item => item.id === id);
+  if (!proposal) return;
+  const value = articleCopyText(proposal.draft);
+  try {
+    if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(value);
+    else {
+      const input = document.createElement('textarea');
+      input.value = value;
+      input.style.position = 'fixed';
+      input.style.opacity = '0';
+      document.body.append(input);
+      input.select();
+      const ok = document.execCommand('copy');
+      input.remove();
+      if (!ok) throw new Error('Clipboard blocked');
+    }
+    state.notice = { type: 'success', text: 'Article title, headings and content copied.' };
+  } catch {
+    state.notice = { type: 'error', text: 'Your browser blocked copying. Select and copy the article text manually.' };
+  }
+  render();
+}
+
+async function searchPhotos(query) {
+  if (state.imageSearchBusy) return;
+  state.imageSearchBusy = true;
+  state.imageSearchError = '';
+  state.imageSearchResults = [];
+  render();
+  try {
+    const result = await request('/api/images/search?q=' + encodeURIComponent(query.trim()));
+    state.imageSearchResults = listFrom(result, 'images');
+    if (!state.imageSearchResults.length) state.imageSearchError = 'No suitable reusable photos found. Try a more specific search.';
+  } catch (error) {
+    state.imageSearchError = error.message;
+  } finally {
+    state.imageSearchBusy = false;
+    render();
+  }
+}
+
+async function chooseCover(id, fileTitle) {
+  if (state.busy) return;
+  state.busy = true;
+  try {
+    const result = await request('/api/proposals/' + encodeURIComponent(id) + '/image', {
+      method: 'POST', body: JSON.stringify({ fileTitle })
+    });
+    state.proposals = state.proposals.map(item => item.id === id ? result : item);
+    state.notice = { type: 'success', text: fileTitle ? 'Photo saved on this draft. Approval is required before publishing.' : 'Photo removed from this draft.' };
+    state.imageSearchResults = [];
+  } catch (error) {
+    state.notice = { type: 'error', text: error.message };
+  } finally {
+    state.busy = false;
+    render();
+  }
+}
+
 async function saveArticleDraft(form) {
   if (state.busy) return;
   const body = form.elements.content.value.trim();
@@ -615,6 +675,10 @@ app.addEventListener('submit', event => {
     event.preventDefault();
     saveArticleDraft(event.target);
   }
+  if (event.target.id === 'photo-search-form') {
+    event.preventDefault();
+    searchPhotos(event.target.elements.query.value);
+  }
 });
 
 app.addEventListener('click', async event => {
@@ -665,8 +729,13 @@ app.addEventListener('click', async event => {
     confirmAction(confirmation.dataset.confirm, confirmation.dataset.id);
     return;
   }
+  const photo = event.target.closest('[data-cover-file]');
+  if (photo) { chooseCover(photo.dataset.coverId, photo.dataset.coverFile); return; }
+  const remove = event.target.closest('[data-cover-remove]');
+  if (remove) { chooseCover(remove.dataset.coverRemove, null); return; }
   const action = event.target.closest('[data-action]')?.dataset.action;
   if (!action) return;
+  if (action === 'copy-draft') { copyDraft(event.target.closest('[data-copy-id]')?.dataset.copyId); return; }
   if (action === 'toggle-password') {
     const input = app.querySelector('#password');
     const button = app.querySelector('.password-toggle');
