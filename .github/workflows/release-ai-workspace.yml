@@ -88,53 +88,82 @@ jobs:
             test -f "$stage/ai-administrator/server.mjs"
             ln -s "$service/node_modules" "$stage/ai-administrator/node_modules"
 
-            # Preserve the single server-local insertion (found by read-only audit).
-            # No local source line is printed, reset, or silently discarded.
-            baseline="$stage/base-server.mjs"
-            git -C "$project" show HEAD:ai-administrator/server.mjs > "$baseline"
-            "$node" - "$baseline" "$service/server.mjs" "$stage/ai-administrator/server.mjs" <<'NODE'
+            # Extend the installed server in a private staged copy rather than trying
+            # to relocate a production-only insertion through a conflicting merge.
+            # The live file stays untouched until every contract and test succeeds.
+            cp "$stage/ai-administrator/server.mjs" "$stage/repository-server.mjs"
+            cp "$service/server.mjs" "$stage/ai-administrator/server.mjs"
+            "$node" - "$stage/ai-administrator/server.mjs" "$stage/repository-server.mjs" <<'NODE'
             const fs = require('node:fs');
-            const [baselinePath, localPath, updatedPath] = process.argv.slice(2);
-            const old = fs.readFileSync(baselinePath, 'utf8').split('\n');
-            const local = fs.readFileSync(localPath, 'utf8').split('\n');
-            const proposed = fs.readFileSync(updatedPath, 'utf8').split('\n');
-            if (old.join('\n') === local.join('\n')) {
-              console.log('No local tracked changes require preservation.');
-              process.exit(0);
-            }
+            const [installedFile, repoFile] = process.argv.slice(2);
+            let source = fs.readFileSync(installedFile, 'utf8');
+            const replaceOnce = (oldText, newText, label) => {
+              const first = source.indexOf(oldText);
+              if (first < 0 || source.indexOf(oldText, first + oldText.length) !== -1) {
+                throw new Error('Server compatibility check failed: ' + label);
+              }
+              source = source.replace(oldText, newText);
+            };
+            replaceOnce(
+              '        sessions.set(token, session);',
+              "        if (typeof store.saveSession === 'function') await store.saveSession(token, session);\n        else sessions.set(token, session);",
+              'persistent login'
+            );
+            replaceOnce(
+              '      const session = sessions.get(token);',
+              "      const session = typeof store.getSession === 'function'\n        ? await store.getSession(token)\n        : sessions.get(token);",
+              'durable authentication'
+            );
+            replaceOnce(
+              "          sessions.delete(token);\n          sendJson(res, 200, { authenticated: false }, {",
+              "          if (typeof store.revokeSession === 'function') await store.revokeSession(token);\n          else sessions.delete(token);\n          sendJson(res, 200, { authenticated: false }, {",
+              'revocable session'
+            );
+            replaceOnce(
+              "        if (pathname === '/api/articles' && method === 'GET') {",
+              "        if (pathname === '/api/conversations' && method === 'GET') {\n" +
+              "          sendJson(res, 200, typeof store.listConversations === 'function' ? await store.listConversations() : []);\n" +
+              "          return;\n" +
+              "        }\n" +
+              "        if (pathname === '/api/memory' && method === 'GET') {\n" +
+              "          sendJson(res, 200, { notes: typeof store.getMemoryNotes === 'function' ? await store.getMemoryNotes() : '' });\n" +
+              "          return;\n" +
+              "        }\n" +
+              "        if (pathname === '/api/memory' && method === 'POST') {\n" +
+              "          if (typeof store.saveMemoryNotes !== 'function') throw httpError(501, 'Memory notes are not available.');\n" +
+              "          const { notes } = await readJson(req);\n" +
+              "          const saved = await store.saveMemoryNotes(notes);\n" +
+              "          sendJson(res, 200, { notes: saved });\n" +
+              "          return;\n" +
+              "        }\n" +
+              "        if (pathname === '/api/manual-proposals' && method === 'POST') {\n" +
+              "          if (typeof store.createManualProposal !== 'function') throw httpError(501, 'Article editor is not available.');\n" +
+              "          const submitted = await readJson(req);\n" +
+              "          sendJson(res, 201, await store.createManualProposal(submitted));\n" +
+              "          return;\n" +
+              "        }\n" +
+              "        if (pathname === '/api/articles' && method === 'GET') {",
+              'editor and memory APIs'
+            );
+            replaceOnce(
+              "            history,\n            inspectSite\n          });",
+              "            history,\n            inspectSite,\n            memoryNotes: typeof store.getMemoryNotes === 'function' ? await store.getMemoryNotes() : ''\n          });",
+              'memory-backed conversation'
+            );
+            // Verify our deployed server matches the reviewed GitHub implementation
+            // except for one pre-existing, locally added line. Do not print that line.
+            const expected = fs.readFileSync(repoFile, 'utf8').split('\n');
+            const merged = source.split('\n');
             let prefix = 0;
-            while (prefix < old.length && old[prefix] === local[prefix]) prefix++;
+            while (prefix < expected.length && prefix < merged.length && expected[prefix] === merged[prefix]) prefix++;
             let suffix = 0;
-            while (suffix < old.length - prefix && old[old.length - 1 - suffix] === local[local.length - 1 - suffix]) suffix++;
-            if (local.length !== old.length + 1 || prefix + suffix !== old.length) {
-              throw new Error('The local server change is not exactly one inserted line. Refusing deployment.');
+            while (suffix < expected.length - prefix && suffix < merged.length - prefix &&
+                   expected[expected.length - 1 - suffix] === merged[merged.length - 1 - suffix]) suffix++;
+            if (merged.length !== expected.length + 1 || prefix + suffix !== expected.length) {
+              throw new Error('Unexpected difference between reviewed and installed server source. No release.');
             }
-            const addition = local[prefix];
-            if (!addition?.trim()) throw new Error('Empty local change; refusing deployment.');
-            if (proposed.includes(addition)) {
-              console.log('The same local line is already in the updated source.');
-              process.exit(0);
-            }
-            const left = old[prefix - 1], right = old[prefix];
-            let position = -1;
-            for (let i = 0; i < proposed.length - 1; i++) {
-              if (proposed[i] === left && proposed[i + 1] === right) {
-                if (position !== -1) throw new Error('Local insertion context is ambiguous.');
-                position = i + 1;
-              }
-            }
-            if (position === -1) {
-              const leftPositions = proposed.flatMap((line, i) => line === left ? [i] : []);
-              const rightPositions = proposed.flatMap((line, i) => line === right ? [i] : []);
-              if (leftPositions.length !== 1 || rightPositions.length !== 1 ||
-                  rightPositions[0] <= leftPositions[0] || rightPositions[0] - leftPositions[0] > 14) {
-                throw new Error('Local change cannot be safely located in the updated source.');
-              }
-              position = leftPositions[0] + 1;
-            }
-            proposed.splice(position, 0, addition);
-            fs.writeFileSync(updatedPath, proposed.join('\n'));
-            console.log('Preserved the existing cPanel server customization.');
+            fs.writeFileSync(installedFile, source);
+            console.log('Host customization preserved exactly; reviewed server API changes applied.');
             NODE
             "$node" --check "$stage/ai-administrator/server.mjs"
             "$node" --check "$stage/ai-administrator/store.mjs"
