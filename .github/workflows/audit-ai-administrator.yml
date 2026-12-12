@@ -100,4 +100,30 @@ jobs:
             for marker in 'const sessions = new Map();' 'sessions.set(token, session);' 'const session = sessions.get(token);' 'sessions.delete(token);' 'const sessionLifetimeMs'; do
               if grep -Fq "$marker" "$HOME/ai-source/ai-administrator/server.mjs"; then echo "MARKER_PRESENT"; else echo "MARKER_MISSING"; fi
             done
+            node="$HOME/nodevenv/ai-source/ai-administrator/22/bin/node"
+            "$node" - "$HOME/ai-source" <<'NODE'
+            const fs=require('node:fs');
+            const cp=require('node:child_process');
+            const dir=process.argv[2];
+            const old=cp.execFileSync('git',['-C',dir,'show','HEAD:ai-administrator/server.mjs'],{encoding:'utf8'}).split('\n');
+            const live=fs.readFileSync(dir+'/ai-administrator/server.mjs','utf8').split('\n');
+            let prefix=0;
+            while(prefix<old.length&&prefix<live.length&&old[prefix]===live[prefix])prefix++;
+            const added=live[prefix]||'';
+            const tail=live.slice(prefix+1).join('\n');
+            const baselineTail=old.slice(prefix).join('\n');
+            const insertionOnly=live.length===old.length+1&&tail===baselineTail;
+            const handlerIndex=old.findIndex(x=>x.includes('if (res.headersSent)'));
+            const shape={
+              insertionOnly,insertionAtLine:prefix+1,handlerAtLine:handlerIndex+1,
+              additionInsideHandler:prefix>handlerIndex,
+              additionMentionsResponse:/\b(res|sendJson|requestId|status|error)\b/.test(added),
+              additionMentionsLogging:/\b(console|log|debug)\b/i.test(added),
+              installedHasRequestId:live.join('\n').includes('requestId'),
+              installedHasRequestIdBody:live.join('\n').includes('{ requestId }'),
+              installedHasResponseHeader:live.join('\n').includes("res.setHeader('X-Request-ID', requestId)"),
+              installedHasErrorCode:live.join('\n').includes('error.code')
+            };
+            console.log('SERVER_HANDLER_SHAPE '+JSON.stringify(shape));
+            NODE
             echo "Audit completed; no files or services modified."
