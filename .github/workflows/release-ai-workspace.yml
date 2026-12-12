@@ -1,0 +1,137 @@
+name: Release Arlotech AI workspace UI safely
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/release-ai-workspace.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: arlotech-ai-interface-release
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: ai-administrator/package-lock.json
+      - name: Verify interface and backend contracts
+        run: |
+          npm ci --prefix ai-administrator
+          node --check ai-administrator/public/app.js
+          node --check ai-administrator/server.mjs
+          node --check ai-administrator/startup.cjs
+          npm test --prefix ai-administrator
+          grep -q 'AI Workspace' ai-administrator/public/index.html
+          grep -q '20261212-ui2' ai-administrator/public/index.html
+
+  deploy-ui:
+    needs: verify
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Update only verified public UI assets on cPanel
+        uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2
+        with:
+          host: ${{ secrets.CPANEL_SSH_HOST }}
+          username: ${{ secrets.CPANEL_SSH_USERNAME }}
+          key: ${{ secrets.CPANEL_SSH_KEY }}
+          passphrase: ${{ secrets.CPANEL_SSH_PASSPHRASE }}
+          port: 1023
+          fingerprint: SHA256:ojV26tOiaJnDnKAc2aPRN9hkIG6UzeGvcs3vzBgUzrc
+          command_timeout: 5m
+          script: |
+            set -eu
+            project="$HOME/ai-source"
+            service="$project/ai-administrator"
+            public="$service/public"
+            node="$HOME/nodevenv/ai-source/ai-administrator/22/bin/node"
+            test -d "$project/.git"
+            test -f "$service/server.mjs"
+            test -f "$service/startup.cjs"
+            test -x "$node"
+            test -d "$public"
+            files="index.html styles.css app.js favicon.svg"
+            for name in $files; do
+              test -f "$public/$name"
+              test ! -L "$public/$name"
+            done
+            # Never reset, clean, merge, install packages, or restart the live service.
+            # The application reads these static assets from disk on each request.
+            for pair in '/ 200' '/api/session 200' '/api/articles 401'; do
+              set -- $pair
+              response=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 15 "https://assistant.arlotech.com.ng$1" || true)
+              if [ "$response" != "$2" ]; then
+                echo "Live service preflight failed on $1: $response"
+                exit 1
+              fi
+            done
+            git -C "$project" fetch --no-tags origin "${{ github.sha }}"
+            revision=$(git -C "$project" rev-parse FETCH_HEAD)
+            test "$revision" = "${{ github.sha }}"
+            umask 077
+            stage=$(mktemp -d "$HOME/ai-ui-stage-XXXXXXXX")
+            mkdir -p "$stage/ai-administrator/public"
+            git -C "$project" archive "$revision" ai-administrator/public |
+              tar -x -C "$stage"
+            "$node" --check "$stage/ai-administrator/public/app.js"
+            grep -q 'AI Workspace' "$stage/ai-administrator/public/index.html"
+            grep -q '20261212-ui2' "$stage/ai-administrator/public/index.html"
+            for name in $files; do
+              test -s "$stage/ai-administrator/public/$name"
+            done
+            backup_dir="$HOME/ai-ui-private-backups"
+            mkdir -p "$backup_dir"
+            chmod 700 "$backup_dir"
+            backup=$(mktemp -d "$backup_dir/ui-before-XXXXXXXX")
+            chmod 700 "$backup"
+            for name in $files; do
+              cp "$public/$name" "$backup/$name"
+              chmod 600 "$backup/$name"
+              test -s "$backup/$name"
+            done
+            echo "Private UI backup created and verified."
+            released=no
+            restore_on_error() {
+              code=$?
+              trap - EXIT
+              if [ "$code" -ne 0 ] && [ "$released" = yes ]; then
+                echo "Health check failed. Restoring the previous four UI assets."
+                for name in $files; do
+                  cp "$backup/$name" "$public/$name"
+                  chmod 644 "$public/$name"
+                done
+              fi
+              exit "$code"
+            }
+            trap restore_on_error EXIT
+            released=yes
+            for name in $files; do
+              temp=$(mktemp "$public/.ai-ui-$name-XXXXXXXX")
+              cat "$stage/ai-administrator/public/$name" > "$temp"
+              chmod 644 "$temp"
+              mv -f "$temp" "$public/$name"
+              test -s "$public/$name"
+            done
+            # Compare served files to the exact Git revision; distinct query busts caches.
+            for name in $files; do
+              expected=$(sha256sum "$stage/ai-administrator/public/$name" | awk '{print $1}')
+              actual=$(curl -fsSL --max-time 20 -H 'Cache-Control: no-cache' "https://assistant.arlotech.com.ng/$name?release=${{ github.sha }}" | sha256sum | awk '{print $1}')
+              echo "$name hash match: $(test "$expected" = "$actual" && echo yes || echo no)"
+              test "$expected" = "$actual"
+            done
+            for pair in '/ 200' '/api/session 200' '/api/articles 401'; do
+              set -- $pair
+              response=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 15 "https://assistant.arlotech.com.ng$1" || true)
+              test "$response" = "$2"
+            done
+            echo "AI workspace UI release verified; backend, passwords and data untouched."
