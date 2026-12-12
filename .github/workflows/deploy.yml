@@ -214,7 +214,7 @@ jobs:
 
   live_verify:
     # Run only for the single explicit verification commit; never deploy from this job.
-    if: github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Verify live article restore 2026-12-12')
+    if: github.event_name == 'push' && (startsWith(github.event.head_commit.message, 'Verify live article restore 2026-12-12') || startsWith(github.event.head_commit.message, 'Audit live indexing 2026-12-12'))
     needs: verify
     runs-on: ubuntu-24.04
     steps:
