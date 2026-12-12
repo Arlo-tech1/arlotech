@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { normalizePexelsPhoto, normalizePixabayPhoto, searchWebImages, verifyWebImage } from './image-search.mjs';
+import { normalizePexelsPhoto, normalizePixabayPhoto, searchWebImages, verifyWebImage, persistPixabayImage } from './image-search.mjs';
+import { mkdtemp, readFile, rm, mkdir } from 'node:fs/promises';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
 
 const pexels = {
   id: 12345, width: 1800, height: 1200,
@@ -66,4 +69,34 @@ test('selection verifies the provider and identifier against server-side stock A
   assert.equal(a.fileTitle, 'Pexels:12345');
   assert.equal(b.fileTitle, 'Pixabay:98765');
   await assert.rejects(verifyWebImage('File:Wikipedia.jpg', { fetchImpl, pexelsApiKey: 'key' }), error => error.status === 400);
+});
+
+test('Pixabay selection is downloaded to site uploads instead of hotlinked', async t => {
+  const siteRoot = await mkdtemp(join(tmpdir(), 'arlotech-pixabay-'));
+  t.after(() => rm(siteRoot, { recursive: true, force: true }));
+  const png = Buffer.from([137,80,78,71,13,10,26,10,1,2,3,4]);
+  const requested = [];
+  const fetchImpl = async url => {
+    requested.push(url);
+    return new Response(png, { status: 200, headers: { 'Content-Type': 'image/png' } });
+  };
+  const selected = await persistPixabayImage(normalizePixabayPhoto(pixabay), { siteRoot, fetchImpl });
+  assert.match(selected.url, /^\/uploads\/arlotech-pixabay-98765-[a-f0-9]{16}[.]png$/);
+  assert.deepEqual(await readFile(join(siteRoot, selected.url.slice(1))), png);
+  assert.equal(selected.sourceUrl, pixabay.pageURL);
+  assert.equal(requested.length, 1);
+});
+
+test('Pixabay download blocks unsafe redirects and oversized content', async t => {
+  const siteRoot = await mkdtemp(join(tmpdir(), 'arlotech-pixabay-'));
+  t.after(() => rm(siteRoot, { recursive: true, force: true }));
+  const selected = normalizePixabayPhoto(pixabay);
+  const redirected = async () => Response.redirect('https://untrusted.example/evil.jpg', 302);
+  await assert.rejects(persistPixabayImage(selected, { siteRoot, fetchImpl: redirected }),
+    error => error.status === 502);
+  const oversized = async () => new Response(Buffer.from([137,80,78,71,13,10,26,10,1]), {
+    headers: { 'Content-Type': 'image/png', 'Content-Length': '9000000' }
+  });
+  await assert.rejects(persistPixabayImage(selected, { siteRoot, fetchImpl: oversized }),
+    error => error.status === 413);
 });
