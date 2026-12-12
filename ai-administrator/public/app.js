@@ -47,6 +47,8 @@ const state = {
   imageSearchResults: [],
   imageSearchBusy: false,
   imageSearchError: '',
+  imageSearchProposalId: null,
+  photoQueries: {},
   busy: false,
   menuOpen: false,
   notice: null
@@ -237,6 +239,16 @@ function safeDraftPreview(content) {
   return stack.length ? '<p>' + escapeHtml(raw) + '</p>' : allowed;
 }
 
+function suggestedPhotoQuery(proposal) {
+  return String(proposal?.draft?.photoSearchQuery || proposal?.draft?.title || '').trim().slice(0, 100);
+}
+
+function editablePhotoQuery(proposal) {
+  return Object.prototype.hasOwnProperty.call(state.photoQueries, proposal.id)
+    ? state.photoQueries[proposal.id]
+    : suggestedPhotoQuery(proposal);
+}
+
 function draftCoverMarkup(proposal) {
   const selected = proposal.draft?.image;
   const credit = proposal.draft?.imageCredit || '';
@@ -245,10 +257,10 @@ function draftCoverMarkup(proposal) {
   if (selected) {
     html += '<div class="selected-photo"><img loading="lazy" src="' + escapeHtml(selected) + '" alt="' + escapeHtml(proposal.draft?.imageAlt || 'Article cover') + '"><p>' + escapeHtml(credit) + ' · ' + escapeHtml(proposal.draft?.imageLicense || '') + '</p><a target="_blank" rel="noopener noreferrer" href="' + escapeHtml(proposal.draft?.imageSource || '') + '">Photo source</a><button type="button" class="btn btn-secondary" data-cover-remove="' + id + '">Remove cover</button></div>';
   }
-  html += '<p class="small-note">Gemini suggests a search based on your article. Real photos appear here automatically after a draft is generated. You can refine the search or choose a different photo.</p>';
-  html += '<form id="photo-search-form" class="photo-search"><label for="photo-search-query">Search existing photos</label><input id="photo-search-query" name="query" required minlength="3" maxlength="100" value="' + escapeHtml(proposal.draft?.photoSearchQuery || proposal.draft?.title || '') + '"><button class="btn btn-secondary" type="submit" ' + (state.imageSearchBusy ? 'disabled' : '') + '>Find photos</button></form>';
-  if (state.imageSearchError) html += '<p class="notice error">' + escapeHtml(state.imageSearchError) + '</p>';
-  if (state.imageSearchResults.length) {
+  html += '<p class="small-note">Gemini can suggest a starting search phrase, but you control the keywords. Edit them as much as you like to find better real photos. Your article title will not change.</p>';
+  html += '<form id="photo-search-form" class="photo-search" data-proposal-id="' + id + '"><label for="photo-search-query">Photo search keywords (editable)</label><input id="photo-search-query" name="query" type="search" autocomplete="off" required minlength="3" maxlength="100" placeholder="e.g. responsive web design on a smartphone" value="' + escapeHtml(editablePhotoQuery(proposal)) + '"><button class="btn btn-secondary" type="submit" ' + (state.imageSearchBusy ? 'disabled' : '') + '>Search photos</button><button class="btn-link photo-reset-button" type="button" data-photo-reset="' + id + '">Use suggested keywords</button><small class="photo-search-hint">Try descriptive subjects, locations or objects instead of your article title.</small></form>';
+  if (state.imageSearchProposalId === proposal.id && state.imageSearchError) html += '<p class="notice error">' + escapeHtml(state.imageSearchError) + '</p>';
+  if (state.imageSearchProposalId === proposal.id && state.imageSearchResults.length) {
     html += '<div class="photo-results">' + state.imageSearchResults.map(photo => '<article class="photo-option"><img loading="lazy" src="' + escapeHtml(photo.thumbnail) + '" alt="' + escapeHtml(photo.alt) + '"><p>' + escapeHtml(photo.title) + '</p><small>' + escapeHtml(photo.creator) + ' · ' + escapeHtml(photo.license) + '</small><a target="_blank" rel="noopener noreferrer" href="' + escapeHtml(photo.sourceUrl) + '">Source and licence</a><button class="btn btn-primary" type="button" data-cover-id="' + id + '" data-cover-file="' + escapeHtml(photo.fileTitle) + '">Select photo</button></article>').join('') + '</div>';
   }
   return html + '</section>';
@@ -487,16 +499,20 @@ async function copyDraft(id) {
   render();
 }
 
-async function searchPhotos(query) {
+async function searchPhotos(query, proposalId) {
   if (state.imageSearchBusy) return;
+  const editedQuery = String(query || '').trim();
+  if (!proposalId || editedQuery.length < 3 || editedQuery.length > 100) return;
+  state.photoQueries[proposalId] = String(query).slice(0, 100);
+  state.imageSearchProposalId = proposalId;
   state.imageSearchBusy = true;
   state.imageSearchError = '';
   state.imageSearchResults = [];
   render();
   try {
-    const result = await request('/api/images/search?q=' + encodeURIComponent(query.trim()));
+    const result = await request('/api/images/search?q=' + encodeURIComponent(editedQuery));
     state.imageSearchResults = listFrom(result, 'images');
-    if (!state.imageSearchResults.length) state.imageSearchError = 'No suitable reusable photos found. Try a more specific search.';
+    if (!state.imageSearchResults.length) state.imageSearchError = 'No suitable reusable photos found. Try a different search phrase.';
   } catch (error) {
     state.imageSearchError = error.message;
   } finally {
@@ -610,8 +626,9 @@ async function submitChat(message) {
     if (state.conversationId) localStorage.setItem('arlotech-conversation-id', state.conversationId);
     if (result.proposal?.id) {
       state.selectedProposalId = result.proposal.id;
+      state.imageSearchProposalId = result.proposal.id;
       state.imageSearchResults = listFrom(result.suggestedImages, 'images');
-      state.imageSearchError = state.imageSearchResults.length ? '' : 'No matching reusable photo was found automatically. You can refine the search below.';
+      state.imageSearchError = state.imageSearchResults.length ? '' : 'No matching reusable photo was found automatically. You can edit the keywords below.';
     }
     await refreshData();
   } catch (error) {
@@ -682,7 +699,15 @@ app.addEventListener('submit', event => {
   }
   if (event.target.id === 'photo-search-form') {
     event.preventDefault();
-    searchPhotos(event.target.elements.query.value);
+    searchPhotos(event.target.elements.query.value, event.target.dataset.proposalId);
+  }
+});
+
+// Keep manually edited keywords through refreshes, photo requests and section changes.
+app.addEventListener('input', event => {
+  if (event.target.id === 'photo-search-query') {
+    const proposalId = event.target.closest('#photo-search-form')?.dataset.proposalId;
+    if (proposalId) state.photoQueries[proposalId] = event.target.value;
   }
 });
 
@@ -732,6 +757,17 @@ app.addEventListener('click', async event => {
   const confirmation = event.target.closest('[data-confirm]');
   if (confirmation) {
     confirmAction(confirmation.dataset.confirm, confirmation.dataset.id);
+    return;
+  }
+  const resetPhotoQuery = event.target.closest('[data-photo-reset]');
+  if (resetPhotoQuery) {
+    const proposalId = resetPhotoQuery.dataset.photoReset;
+    delete state.photoQueries[proposalId];
+    state.imageSearchProposalId = proposalId;
+    state.imageSearchResults = [];
+    state.imageSearchError = '';
+    render();
+    app.querySelector('#photo-search-query')?.focus();
     return;
   }
   const photo = event.target.closest('[data-cover-file]');
