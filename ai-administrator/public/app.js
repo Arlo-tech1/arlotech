@@ -124,6 +124,10 @@ function renderShell() {
     <div class="main-column"><header class="topbar"><div class="topbar-left"><button class="menu-button" type="button" data-action="menu" aria-label="Open menu" aria-expanded="${state.menuOpen}">☰</button><span class="topbar-title">AI Workspace</span></div><div class="topbar-right"><span class="workspace-status"><span class="status-dot"></span>Private workspace</span><div class="admin-chip"><span class="admin-avatar" aria-hidden="true">A</span><span>Administrator</span></div><button class="btn btn-secondary" type="button" data-action="logout">Sign out</button></div></header>
       <main class="main"><div class="page-intro"><h1>${title}</h1><p>${sectionDescription()}</p></div>${noticeMarkup()}${sectionMarkup()}</main>
     </div>
+    <nav class="mobile-button-nav" aria-label="Quick workspace navigation">
+      ${[['overview','Home','home'],['assistant','AI','chat'],['chats','Chats','history'],['blog','Blog','article']].map(([id,label,symbol]) => `<button type="button" class="${state.section===id?'active':''}" data-section="${id}" ${state.section===id?'aria-current="page"':''}>${icon(symbol)}<span>${label}</span></button>`).join('')}
+      <button type="button" class="${state.menuOpen?'active':''}" data-action="menu" aria-label="More workspace tools" aria-expanded="${state.menuOpen}">${icon('layout')}<span>More</span></button>
+    </nav>
   </div>
   <dialog class="dialog" id="confirmation"><h2 id="dialog-title"></h2><p id="dialog-text"></p><div class="dialog-actions"><button class="btn btn-secondary" type="button" data-action="cancel-confirm">Cancel</button><button class="btn btn-primary" type="button" id="dialog-confirm">Continue</button></div></dialog>`;
   const log = app.querySelector('.chat-log');
@@ -263,7 +267,7 @@ function toolkitMarkup() {
     return `<div class="section-grid"><section class="surface panel toolkit-panel">
       <div class="eyebrow dark">WEBSITE OPERATIONS</div><h2>Public site, at a glance.</h2>
       <p>Use the links below to inspect your live pages. File checks are read-only; publishing and visual editing are not enabled in this workspace.</p>
-      <div class="toolkit-links"><a href="https://arlotech.com.ng/" target="_blank" rel="noopener noreferrer">Open website ↗</a><a href="https://arlotech.com.ng/blog" target="_blank" rel="noopener noreferrer">View journal ↗</a><a href="https://arlotech.com.ng/client-reviews" target="_blank" rel="noopener noreferrer">Client reviews ↗</a><a href="https://arlotech.com.ng/admin" target="_blank" rel="noopener noreferrer">Website CMS ↗</a></div>
+      <div class="toolkit-links"><a href="https://arlotech.com.ng/" target="_blank" rel="noopener noreferrer">Open website</a><a href="https://arlotech.com.ng/blog" target="_blank" rel="noopener noreferrer">View journal</a><a href="https://arlotech.com.ng/client-reviews" target="_blank" rel="noopener noreferrer">Client reviews</a><a href="https://arlotech.com.ng/admin" target="_blank" rel="noopener noreferrer">Website CMS</a></div>
     </section><section class="surface panel toolkit-panel">
       <div class="panel-head"><h2>Local file inspection</h2><span class="status-tag">${state.diagnostics ? 'Available' : 'Not run'}</span></div>
       <p>Checks metadata, missing assets, links and SEO signals in website files. This is not live browser monitoring.</p>
@@ -272,8 +276,8 @@ function toolkitMarkup() {
       <button class="btn btn-primary" type="button" data-action="refresh-diagnostics" ${state.diagnosticsLoading ? 'disabled' : ''}>${state.diagnosticsLoading ? 'Checking…' : 'Run site checks'}</button>
     </section></div>`;
   }
-  if (state.section === 'code') return `<section class="surface panel toolkit-panel"><div class="eyebrow dark">CODE & RELEASES</div><h2>Review before you publish.</h2><p>Your website source and deployment runs are available on GitHub. Code editing and automated publishing from this panel are not enabled; use a reviewed pull request and a verified release.</p><div class="toolkit-links"><a href="https://github.com/Arlo-tech1/arlotech" target="_blank" rel="noopener noreferrer">Open repository ↗</a><a href="https://github.com/Arlo-tech1/arlotech/actions" target="_blank" rel="noopener noreferrer">View build checks ↗</a></div></section>`;
-  return `<section class="surface panel toolkit-panel"><div class="eyebrow dark">MEDIA & UPLOADS</div><h2>Keep your media organised.</h2><p>The integrated media browser is not connected yet. Use the existing website CMS for article cover uploads. Nothing is uploaded or deleted from this workspace.</p><div class="toolkit-links"><a href="https://arlotech.com.ng/admin" target="_blank" rel="noopener noreferrer">Open website CMS ↗</a><a href="https://arlotech.com.ng/blog" target="_blank" rel="noopener noreferrer">Review published articles ↗</a></div></section>`;
+  if (state.section === 'code') return `<section class="surface panel toolkit-panel"><div class="eyebrow dark">CODE & RELEASES</div><h2>Review before you publish.</h2><p>Your website source and deployment runs are available on GitHub. Code editing and automated publishing from this panel are not enabled; use a reviewed pull request and a verified release.</p><div class="toolkit-links"><a href="https://github.com/Arlo-tech1/arlotech" target="_blank" rel="noopener noreferrer">Open repository</a><a href="https://github.com/Arlo-tech1/arlotech/actions" target="_blank" rel="noopener noreferrer">View build checks</a></div></section>`;
+  return `<section class="surface panel toolkit-panel"><div class="eyebrow dark">MEDIA & UPLOADS</div><h2>Keep your media organised.</h2><p>The integrated media browser is not connected yet. Use the existing website CMS for article cover uploads. Nothing is uploaded or deleted from this workspace.</p><div class="toolkit-links"><a href="https://arlotech.com.ng/admin" target="_blank" rel="noopener noreferrer">Open website CMS</a><a href="https://arlotech.com.ng/blog" target="_blank" rel="noopener noreferrer">Review published articles</a></div></section>`;
 }
 
 async function loadDiagnostics() {
@@ -298,9 +302,11 @@ function render() {
 
 async function refreshData() {
   try {
-    const [articles, proposals, activity, usage] = await Promise.all([
-      request('/api/articles'), request('/api/proposals'), request('/api/activity'), request('/api/usage')
+    const [articles, proposals, activity, usage, conversations] = await Promise.all([
+      request('/api/articles'), request('/api/proposals'), request('/api/activity'),
+      request('/api/usage'), request('/api/conversations')
     ]);
+    state.conversations = listFrom(conversations, 'conversations');
     state.articles = listFrom(articles, 'articles');
     state.proposals = listFrom(proposals, 'proposals');
     state.activity = listFrom(activity, 'activity');
@@ -327,6 +333,35 @@ async function restoreConversation() {
   }
 }
 
+async function restoreMemory() {
+  try {
+    const result = await request('/api/memory');
+    state.memoryNotes = typeof result.notes === 'string' ? result.notes : '';
+  } catch (error) {
+    state.notice = { type: 'error', text: 'Memory settings could not be loaded. ' + error.message };
+  }
+}
+
+async function openConversation(id) {
+  if (!/^[a-f0-9-]{36}$/i.test(id)) return;
+  try {
+    const entries = await request('/api/conversations/' + encodeURIComponent(id));
+    state.messages = listFrom(entries, 'messages')
+      .filter(item => ['user', 'assistant'].includes(item.role))
+      .map(item => ({ role: item.role, text: String(item.text ?? '') }));
+    state.conversationId = id;
+    localStorage.setItem('arlotech-conversation-id', id);
+    state.section = 'assistant';
+    state.menuOpen = false;
+    state.notice = null;
+    location.hash = 'assistant';
+    render();
+  } catch (error) {
+    state.notice = { type: 'error', text: error.message };
+    render();
+  }
+}
+
 async function boot() {
   render();
   try {
@@ -337,6 +372,7 @@ async function boot() {
     if (state.authenticated) {
       await restoreConversation();
       await refreshData();
+      await restoreMemory();
       if (['errors', 'seo', 'website'].includes(state.section)) await loadDiagnostics();
     } else render();
   } catch (error) {
@@ -358,6 +394,7 @@ async function submitLogin(password) {
     state.section = 'assistant';
     await restoreConversation();
     await refreshData();
+    await restoreMemory();
     if (['errors', 'seo', 'website'].includes(state.section)) await loadDiagnostics();
   } catch (error) {
     state.notice = { type: 'error', text: error.message };
@@ -454,6 +491,8 @@ app.addEventListener('click', async event => {
     if (['errors', 'seo', 'website'].includes(state.section) && !state.diagnostics) loadDiagnostics();
     return;
   }
+  const conversationButton = event.target.closest('[data-conversation]');
+  if (conversationButton) { await openConversation(conversationButton.dataset.conversation); return; }
   const promptButton = event.target.closest('[data-prompt]');
   if (promptButton) {
     const composer = app.querySelector('#message');
@@ -503,6 +542,9 @@ app.addEventListener('click', async event => {
     state.messages = [];
     state.conversationId = null;
     state.selectedProposalId = null;
+    state.section = 'assistant';
+    state.menuOpen = false;
+    location.hash = 'assistant';
     localStorage.removeItem('arlotech-conversation-id');
   }
   if (action === 'refresh-diagnostics') {
@@ -517,6 +559,8 @@ app.addEventListener('click', async event => {
     state.providerConfigured = false;
     state.messages = [];
     state.conversationId = null;
+    state.conversations = [];
+    state.memoryNotes = '';
     localStorage.removeItem('arlotech-conversation-id');
   }
   render();
