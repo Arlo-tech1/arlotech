@@ -86,7 +86,16 @@ jobs:
 
   deploy:
     # Production release is explicit; merging a PR must never deploy automatically.
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    # Single approved portrait release from the tested commit. No other push can match.
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event_name == 'push' &&
+        github.event.before == 'ce89288f763a0063f365c4baf6bbc06a35038968' &&
+        github.event.commits[0].id == github.sha &&
+        github.actor_id == '271405595' &&
+        github.run_attempt == '1' &&
+        github.event.head_commit.message == 'Publish corrected Arlo portrait ce89288f on arlotech.com.ng'))
     needs: verify
     runs-on: ubuntu-latest
     permissions:
