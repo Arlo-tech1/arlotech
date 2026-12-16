@@ -1,5 +1,11 @@
 export const founderId = 'https://arlotech.com.ng/about#christopher-segun';
 export const businessId = 'https://arlotech.com.ng/#business';
+export const founderPortrait = Object.freeze({
+  src: '/portraits/arlo-christopher-20261216.jpg',
+  width: 826,
+  height: 1048,
+});
+export const founderPortraitUrl = new URL(founderPortrait.src, founderId).href;
 export const founderDescription = 'Christopher Segun, known as Arlo, is a frontend developer, visual designer and founder of Arlotech based in Nigeria. He studies Mechanical Engineering at Ekiti State University and builds websites, Shopify stores and digital products.';
 
 export function identityGraph(path = '/') {
@@ -10,7 +16,7 @@ export function identityGraph(path = '/') {
         '@type': 'Person', '@id': founderId, name: 'Christopher Segun',
         alternateName: ['Arlo', 'Christopher Segun Ekundayo'],
         url: 'https://arlotech.com.ng/about',
-        image: 'https://arlotech.com.ng/portraits/arlo-christopher-20261211.jpg',
+        image: founderPortraitUrl,
         description: founderDescription,
         jobTitle: ['Frontend Developer', 'Visual Designer', 'Founder of Arlotech'],
         worksFor: { '@id': businessId },

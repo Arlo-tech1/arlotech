@@ -18,7 +18,7 @@ import { ApprovedReviews } from './components/Reviews';
 import { ReviewPage } from './components/ReviewForm';
 import { CookieNotice } from './components/CookieNotice';
 import SmoothScroll from './components/SmoothScroll';
-import { articleAuthor, founderDescription, identityGraph } from './data/identity.js';
+import { articleAuthor, founderDescription, founderPortraitUrl, identityGraph } from './data/identity.js';
 import { socialPreview } from './data/social.js';
 import './editorial.css';
 
@@ -60,7 +60,7 @@ function applyPageMetadata(path, details = {}) {
   setMeta('property', 'og:type', details.article ? 'article' : 'website');
   setMeta('name', 'twitter:title', title);
   setMeta('name', 'twitter:description', description);
-  const image = details.article?.cover ? new URL(details.article.cover, siteOrigin).href : path === '/about' ? `${siteOrigin}/portraits/arlo-christopher-20261211.jpg` : socialPreview.url;
+  const image = details.article?.cover ? new URL(details.article.cover, siteOrigin).href : path === '/about' ? founderPortraitUrl : socialPreview.url;
   const imageAlt = image === socialPreview.url ? socialPreview.alt : path === '/about' ? 'Christopher Segun, known as Arlo, founder of Arlotech' : details.article?.coverAlt || details.article?.title || title;
   setMeta('property', 'og:image', image);
   setMeta('property', 'og:image:secure_url', image);

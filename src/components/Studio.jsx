@@ -1,5 +1,6 @@
 import { useId, useRef, useState } from 'react';
 import { projects } from '../content';
+import { founderPortrait } from '../data/identity.js';
 import './Studio.css';
 
 // Original Arlotech sections: editorial service rows, a keyboard-operable
@@ -115,7 +116,7 @@ export function AboutSection({ expanded = false, asPage = false }) {
         <div className="studio-about-heading" data-reveal><p className="section-kicker">Meet the founder</p><Heading className="section-title" id="studio-about-title">{asPage ? <>Christopher Segun.<br /><em>Known as Arlo.</em></> : <>Built with purpose.<br /><em>Made for people.</em></>}</Heading></div>
         <div className="studio-about-composition">
           <figure className="studio-founder-stage studio-founder-stage--portrait" data-reveal>
-            <div className="studio-founder-photo"><img src="/portraits/arlo-christopher-20261211.jpg" alt="Christopher Segun, founder of Arlotech" width="1086" height="1448" loading="lazy" decoding="async" /></div>
+            <div className="studio-founder-photo"><img {...founderPortrait} alt="Christopher Segun, founder of Arlotech" loading="lazy" decoding="async" /></div>
             <figcaption><span>Christopher Segun</span><span>Designer &amp; developer</span></figcaption>
           </figure>
           <div className="studio-founder-copy" data-reveal><span className="studio-founder-hello">Hello, I’m Arlo.</span><h3>Designer.<br />Developer.<br /><em>In your corner.</em></h3><p>My name is Christopher Segun. I’m a frontend developer and visual designer based in Nigeria, and I founded Arlotech. I started out as a graphic designer, and that still shapes how I build websites: I think about what people notice first, what they need to understand, and where they’ll go next.</p><p>I’m in my fourth year of studying Mechanical Engineering at Ekiti State University. What I enjoy about engineering is the same thing that drew me to design: taking an idea, figuring out the details, and making it work.</p><p>My background in digital marketing taught me to think beyond how a site looks. I want visitors to understand what a business offers and find it easy to take the next step, whether that’s exploring its work or getting in touch.</p><p>Alongside client work, I build projects of my own, including Recalro, a learning platform. My own projects give me room to experiment and bring what I learn into the next build.</p><a className="text-link" href={expanded ? '/contact' : '/about'}>{expanded ? 'Let’s talk about your idea' : 'A little more about me'}</a></div>

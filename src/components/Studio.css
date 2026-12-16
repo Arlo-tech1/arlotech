@@ -73,8 +73,8 @@
 
 /* The founder's own photograph, framed as a single-person studio portrait. */
 .studio-founder-stage--portrait{height:auto;min-height:0;max-width:430px;width:calc(100% - 16px);justify-self:start;margin:20px 16px 0 0;padding:16px 16px 0;background:var(--ocean,#006989);box-shadow:16px -16px 0 #e3eaed;transform:rotate(-2deg)}
-.studio-founder-photo{aspect-ratio:3/4;overflow:hidden;background:#cdd0d2}
-.studio-founder-photo>img{display:block;width:100%;height:100%;object-fit:contain;object-position:center center;transform:none}
+.studio-founder-photo{overflow:hidden;background:#cdd0d2}
+.studio-founder-photo>img{display:block;width:100%;height:auto;transform:none}
 .studio-founder-stage--portrait figcaption{position:static;display:flex;justify-content:space-between;align-items:center;gap:16px;padding:21px 3px 23px;border:0;font-size:14px;line-height:1.5;color:#c9e0e9}
 .studio-founder-stage--portrait figcaption span:first-child{color:#fff;font-weight:500}
 @media(max-width:760px){.studio-founder-stage--portrait{height:auto;width:calc(100% - 16px);max-width:480px;margin:20px 16px 0 0;padding:12px 12px 0;box-shadow:12px -12px 0 #e3eaed}.studio-founder-stage--portrait figcaption{font-size:14px;padding:18px 2px 20px;gap:12px}}

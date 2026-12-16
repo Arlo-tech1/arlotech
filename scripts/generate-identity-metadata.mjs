@@ -1,6 +1,6 @@
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
-import { identityGraph, articleAuthor, founderDescription } from '../src/data/identity.js';
+import { identityGraph, articleAuthor, founderDescription, founderPortraitUrl } from '../src/data/identity.js';
 import { socialPreview } from '../src/data/social.js';
 
 async function documents(directory) {
@@ -31,7 +31,7 @@ for (const file of [join(root, 'index.html'), ...await documents(join(root, 'seo
     html = html.replace(/<title>[^<]*<\/title>/, `<title>${title}</title>`)
       .replace(/(<meta (?:name|property)="(?:og:title|twitter:title)" content=")[^"]*("\s*\/>)/g, `$1${title}$2`)
       .replace(/(<meta (?:name|property)="(?:description|og:description|twitter:description)" content=")[^"]*("\s*\/>)/g, `$1${description}$2`)
-      .replace(/(<meta (?:name|property)="(?:og:image|twitter:image)" content=")[^"]*("\s*\/>)/g, '$1https://arlotech.com.ng/portraits/arlo-christopher-20261211.jpg$2')
+      .replace(/(<meta (?:name|property)="(?:og:image|twitter:image)" content=")[^"]*("\s*\/>)/g, `$1${founderPortraitUrl}$2`)
       .replace('<h1>Meet Arlo.</h1>', '<h1>Christopher Segun, known as Arlo.</h1>')
       .replace('My name is Christopher Segun.', 'My name is Christopher Segun, known as Arlo.');
   }

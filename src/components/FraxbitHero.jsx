@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import Threads from './Threads';
+import { founderPortrait } from '../data/identity.js';
 import './FraxbitHero.css';
 
 const words = ['websites', 'stores', 'platforms', 'graphics'];
@@ -91,7 +92,7 @@ export default function FraxbitHero() {
         </dl>
         <a className="fbh-scroll" href="#featured-work"><span>Scroll to explore</span><i aria-hidden="true" /></a>
         <a className="fbh-founder" href="/about" aria-label="Meet Christopher Segun, the designer and developer behind Arlotech">
-          <span className="fbh-founder-photo"><img src="/portraits/arlo-christopher-20261211.jpg" alt="" width="1086" height="1448" decoding="async" /></span>
+          <span className="fbh-founder-photo"><img src={founderPortrait.src} alt="" width="44" height="44" decoding="async" /></span>
           <span className="fbh-founder-name"><strong>Christopher Segun</strong><span>Designer & developer</span></span>
           <Arrow />
         </a>
