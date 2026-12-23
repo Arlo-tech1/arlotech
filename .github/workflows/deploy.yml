@@ -86,7 +86,7 @@ jobs:
 
   deploy:
     # Production release is explicit; merging a PR must never deploy automatically.
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.event.before == '65142ef7961dd441efa8e4a05da424149e7c0a68' && github.event.head_commit.message == 'Publish Arlo portrait 65142ef7 one time on arlotech.com.ng'))
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     needs: verify
     runs-on: ubuntu-latest
     permissions:
