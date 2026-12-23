@@ -1,9 +1,9 @@
 export const founderId = 'https://arlotech.com.ng/about#christopher-segun';
 export const businessId = 'https://arlotech.com.ng/#business';
 export const founderPortrait = Object.freeze({
-  src: '/portraits/arlo-christopher-68ce666a.jpg',
-  width: 878,
-  height: 1029,
+  src: '/portraits/arlo-christopher-20261223.jpg',
+  width: 1086,
+  height: 1448,
 });
 export const founderPortraitUrl = new URL(founderPortrait.src, founderId).href;
 export const founderDescription = 'Christopher Segun, known as Arlo, is a frontend developer, visual designer and founder of Arlotech based in Nigeria. He studies Mechanical Engineering at Ekiti State University and builds websites, Shopify stores and digital products.';
