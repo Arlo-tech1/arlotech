@@ -59,17 +59,31 @@ jobs:
           script: |
             set -eu
             umask 077
+            echo "Journal publisher: checking request identity"
             case "${PUBLISH_SHA:-}" in *[!0-9a-f]*|'') exit 1;; esac
             case "${IMPORTER_SHA:-}" in *[!0-9a-f]*|'') exit 1;; esac
             test "${#PUBLISH_SHA}" -eq 40
             test "${#IMPORTER_SHA}" -eq 64
-            command -v python3 >/dev/null
-            python3 -c 'import sys; assert sys.version_info >= (3, 8), "Python 3.8+ required"'
+            echo "Journal publisher: checking server runtime"
+            python_bin=""
+            for candidate in python3 python /usr/local/bin/python3 /usr/bin/python3 /usr/bin/python3.9 /usr/bin/python3.11; do
+              if command -v "$candidate" >/dev/null 2>&1 && "$candidate" -c 'import sys; assert sys.version_info >= (3,8)' >/dev/null 2>&1; then
+                python_bin="$candidate"; break
+              fi
+            done
+            if [ -z "$python_bin" ]; then
+              echo "Python 3.8+ unavailable on cPanel."
+              if command -v php >/dev/null 2>&1; then php -r 'echo "PHP CLI: ", PHP_VERSION, PHP_EOL;'; fi
+              exit 1
+            fi
+            echo "Journal publisher: compatible runtime found"
             work="$(mktemp -d "$HOME/.arlotech-journal-publish.XXXXXX")"
             trap 'rm -rf -- "$work"' EXIT
+            echo "Journal publisher: retrieving reviewed queue commit"
             git -C "$work" init -q
             git -C "$work" fetch --quiet --depth=1 https://github.com/Arlo-tech1/arlotech.git "$PUBLISH_SHA"
             git -C "$work" checkout --quiet --detach FETCH_HEAD
             test "$(git -C "$work" rev-parse HEAD)" = "$PUBLISH_SHA"
             test "$(sha256sum "$work/scripts/publish-editorial.py" | cut -d' ' -f1)" = "$IMPORTER_SHA"
-            python3 "$work/scripts/publish-editorial.py" --batch "$work/editorial-queue" --site-root "$HOME/public_html" --backup-dir "$HOME/arlotech-private-backups"
+            echo "Journal publisher: validating and importing manifest"
+            "$python_bin" "$work/scripts/publish-editorial.py" --batch "$work/editorial-queue" --site-root "$HOME/public_html" --backup-dir "$HOME/arlotech-private-backups"
