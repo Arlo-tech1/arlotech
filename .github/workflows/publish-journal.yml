@@ -1,0 +1,75 @@
+name: Publish reviewed Arlotech journal articles
+
+on:
+  push:
+    branches: [editorial/publish-queue]
+    paths:
+      - 'editorial-queue/manifest.json'
+      - 'editorial-queue/covers/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: arlotech-journal-publish
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    if: github.repository == 'Arlo-tech1/arlotech' && github.ref == 'refs/heads/editorial/publish-queue'
+    runs-on: ubuntu-24.04
+    outputs:
+      importer_sha: ${{ steps.check.outputs.importer_sha }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify publisher against trusted main and validate data
+        id: check
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin main:refs/remotes/origin/main
+          git diff --exit-code refs/remotes/origin/main HEAD -- scripts/publish-editorial.py tests/test_publish_editorial.py .github/workflows/publish-journal.yml
+          test -z "$(git ls-files -s editorial-queue | awk '$1 != "100644" {print}')"
+          python3 tests/test_publish_editorial.py
+          python3 scripts/publish-editorial.py --batch editorial-queue --check-batch
+          printf 'importer_sha=%s\n' "$(sha256sum scripts/publish-editorial.py | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+
+  publish:
+    needs: validate
+    if: github.repository == 'Arlo-tech1/arlotech' && github.ref == 'refs/heads/editorial/publish-queue'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Append journal articles through the existing cPanel connection
+        uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2
+        env:
+          PUBLISH_SHA: ${{ github.sha }}
+          IMPORTER_SHA: ${{ needs.validate.outputs.importer_sha }}
+        with:
+          host: ${{ secrets.CPANEL_SSH_HOST }}
+          username: ${{ secrets.CPANEL_SSH_USERNAME }}
+          key: ${{ secrets.CPANEL_SSH_KEY }}
+          passphrase: ${{ secrets.CPANEL_SSH_PASSPHRASE }}
+          port: 1023
+          fingerprint: SHA256:ojV26tOiaJnDnKAc2aPRN9hkIG6UzeGvcs3vzBgUzrc
+          command_timeout: 5m
+          envs: PUBLISH_SHA,IMPORTER_SHA
+          script: |
+            set -eu
+            umask 077
+            case "${PUBLISH_SHA:-}" in *[!0-9a-f]*|'') exit 1;; esac
+            case "${IMPORTER_SHA:-}" in *[!0-9a-f]*|'') exit 1;; esac
+            test "${#PUBLISH_SHA}" -eq 40
+            test "${#IMPORTER_SHA}" -eq 64
+            command -v python3 >/dev/null
+            python3 -c 'import sys; assert sys.version_info >= (3, 8), "Python 3.8+ required"'
+            work="$(mktemp -d "$HOME/.arlotech-journal-publish.XXXXXX")"
+            trap 'rm -rf -- "$work"' EXIT
+            git -C "$work" init -q
+            git -C "$work" fetch --quiet --depth=1 https://github.com/Arlo-tech1/arlotech.git "$PUBLISH_SHA"
+            git -C "$work" checkout --quiet --detach FETCH_HEAD
+            test "$(git -C "$work" rev-parse HEAD)" = "$PUBLISH_SHA"
+            test "$(sha256sum "$work/scripts/publish-editorial.py" | cut -d' ' -f1)" = "$IMPORTER_SHA"
+            python3 "$work/scripts/publish-editorial.py" --batch "$work/editorial-queue" --site-root "$HOME/public_html" --backup-dir "$HOME/arlotech-private-backups"
